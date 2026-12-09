@@ -1,0 +1,60 @@
+# Spec: Titled Tuesday outcome prediction (Option A)
+
+Written before the code. The tests in `tests/` encode the acceptance checks below.
+
+## Question
+Given only what is known when a Titled Tuesday game starts, what are the probabilities that White wins, draws or loses?
+
+## Data
+- Source: Chess.com Published Data API (public, keyless). Every response is cached raw (gzipped JSON) under `data/raw/`, so a rerun makes no network calls.
+- Tournaments: five consecutive Titled Tuesdays, 2026-02-10 through 2026-03-10 (the assignment's two example dates and the three Tuesdays between them).
+- Unit: one rated blitz game between two players in a tournament round.
+- Label: the result from White's perspective, one of `W`, `D` or `L`.
+
+## The rating trap (found while probing the API, 2026-12-09)
+The `rating` fields on a game, and the `WhiteElo`/`BlackElo` PGN tags, hold each player's rating **after** that game.
+Evidence: take each player who played rounds 1 and 2 of 2026-02-10. Their change from the round-1 rating to the round-2 rating had the sign of their **round-2** result in 355 of 355 cases where that game was decisive. It was unrelated to the round-1 result (186 up, 178 down after a round-1 win or loss). Using these fields as features leaks the label.
+
+**Pre-game rating rule.** A player's pre-game rating for game *g* is their rating after their most recent rated, standard-rules blitz game that ended at or before *g*'s start time. That game comes from the player's monthly archive (the previous month's archive if needed). If no such game exists, the rating is missing and the game is excluded from modelling, with the count reported.
+
+## Features (all known at game start)
+| Feature | Definition |
+|---|---|
+| `rating_diff` | White pre-game rating minus Black pre-game rating |
+| `abs_rating_diff` | absolute value of `rating_diff` (draws cluster near zero) |
+| `rating_mean` | mean of the two pre-game ratings (stronger games draw more) |
+| `round` | tournament round, 1–11 |
+| `points_diff` | White's points minus Black's points from games in **earlier rounds** of the same tournament |
+
+Excluded on purpose: post-game ratings, anything from `/player/{u}/stats` or the profile endpoint (they describe the player today, not on the game date), and anything from the game itself (moves, opening, length, termination).
+
+## Split
+By tournament and by time, never at random:
+- train: 02-10, 02-17, 02-24;
+- validation: 03-03 (used once to pick regularisation);
+- test: 03-10. It is touched once, after the final model is refit on train plus validation.
+
+Every test game starts after every training game ends.
+
+## Models
+1. Class prior: the training W/D/L frequencies for every game. Majority-class accuracy is reported too.
+2. Elo expectation: `E = 1 / (1 + 10^(-rating_diff/400))`. P(D) is the training draw rate, P(W) = E − P(D)/2 and P(L) = 1 − E − P(D)/2, clipped and renormalised. The draw rate is its only fitted number.
+3. Multinomial logistic regression on the standardised features above. The L2 strength is chosen on the validation tournament.
+4. Leakage demo (not a real model): the same regression trained on post-game ratings, to measure how much the leak would have flattered the results.
+
+## Metrics (on the test tournament)
+- Primary: multiclass log loss.
+- Also: multiclass Brier score, accuracy, and per-class calibration (a reliability table, expected calibration error, and a plot).
+- A paired bootstrap of each model's log-loss gain over the Elo baseline, with a 95% interval. It resamples games, which ignores that a player appears in several games, so the interval is approximate.
+
+## Acceptance checks (tests)
+1. Labels: every Chess.com result code maps to W, D or L from White's side, and unknown codes raise.
+2. Pre-game rating: uses only earlier-ending rated blitz games, ignores other time classes, unrated games and the game itself, and returns missing when there is no history.
+3. Leakage invariance: changing the outcomes and post-game ratings of round *r* and every later round leaves the features of rounds ≤ *r* unchanged.
+4. Feature list: contains no post-game or outcome-derived column.
+5. Split: no tournament is in two splits, and every test game starts after the last training game ends.
+6. Elo baseline: probabilities are non-negative and sum to 1, P(W) = P(L) when the ratings are equal, and P(W) rises with `rating_diff`.
+7. Data audit, on real data once it is cached: the archive's rating for each tournament game equals the tournament feed's rating, and the pre-game rating for round *r*+1 equals the post-game rating for round *r* when a player plays consecutive rounds.
+
+## One command
+`uv run ttpredict all` (or `make`): fetch with caching, build the dataset, check for leakage, train, evaluate, and write `reports/`.
