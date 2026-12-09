@@ -4,18 +4,21 @@ Chess.com Engineering Internship (AI/ML) take-home, **Option A**. The question: 
 
 **Summary.**
 
-1. **The ratings the API reports on each game are post-game.** Each one already contains that game's result. This pipeline rebuilds every player's true pre-game rating from their previous game, and tests that no feature can see the result.
+1. **The ratings the API reports on each game are post-game.** Each one already contains that game's result. This pipeline rebuilds every player's pre-game rating from their previous game, and tests that no feature can see the result.
 2. **On a held-out later tournament (2026-03-10, 2,013 games),** a multinomial logistic regression reaches a **log loss of 0.762**:
-   - the Elo-formula baseline scores 0.784;
    - the class prior scores 0.907;
-   - the logistic model's gain over Elo is 0.022, with a 95% bootstrap interval of 0.009 to 0.035.
-3. **The gain comes from recalibrating the rating curve.** Elo is overconfident for titled blitz, and the other features add nothing measurable.
-4. **The leak would have been worth more than the model.** The same model fed the API's post-game ratings scores 0.732, so the leak is worth more than the model's entire gain over Elo.
+   - the standard Elo curve (scale 400) scores 0.771;
+   - the same Elo curve with its scale fitted (569 in place of 400) scores 0.760, which is as good as the regression.
+3. **The whole gain is one number: the rating scale.** Standard Elo is overconfident for titled blitz.
+   - Refitting its scale is worth 0.011 in log loss, with a 95% bootstrap interval of 0.003 to 0.020.
+   - Beyond that, neither the regression nor its extra features add anything measurable (−0.002, interval −0.005 to +0.002).
+4. **The leak would have been worth more than the model.** The same model fed the API's post-game ratings scores 0.732. The leak is worth 0.030, nearly three times what refitting the scale is worth.
 
 | Test, 2026-03-10 | Log loss | Brier score | Accuracy |
 |---|---|---|---|
 | Class prior / majority class | 0.907 | 0.566 | 0.474 |
-| Elo expectation + draw rate | 0.784 | 0.449 | 0.695 |
+| Elo, standard scale 400 | 0.771 | 0.448 | 0.695 |
+| Elo, fitted scale (569) | 0.760 | 0.442 | 0.695 |
 | **Logistic regression (pre-game features)** | **0.762** | **0.444** | **0.696** |
 | *Leaky: same model on post-game ratings* | *0.732* | *0.422* | *0.697* |
 
@@ -66,12 +69,14 @@ reports/results.md, metrics.json, calibration.png
    - test: 03-10.
 5. **Models:**
    - class prior;
-   - Elo expectation with a constant draw rate;
+   - Elo expectation with a draw share, at the standard scale of 400 and with the scale fitted;
    - multinomial logistic regression;
    - a deliberately leaky copy of the regression, to measure what the rating trap is worth.
-6. **Evaluate** on the test tournament once:
+6. **Evaluate** on the test tournament:
    - log loss (primary), Brier score, accuracy and per-class calibration;
-   - a paired bootstrap against the Elo baseline.
+   - a paired bootstrap against the Elo baselines.
+
+   The regression was fixed before the test tournament was scored. The Elo baselines were revised afterwards, which made them stronger; `docs/DECISIONS.md`, section 5, says why.
 
 ## Repository
 

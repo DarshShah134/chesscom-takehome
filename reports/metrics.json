@@ -30,15 +30,46 @@
   ],
   "excluded_games": 81,
   "audit": {
-    "decisive_games_checked": 8945,
-    "post_minus_pre_has_sign_of_result": 0.9995528228060369,
-    "mean_abs_post_minus_pre": 5.902125051082959,
-    "archive_rating_equals_feed_rating": 1.0,
-    "archive_copies_found": 19643
+    "decisive_player_games": 18032,
+    "moved_with_result": 17869,
+    "did_not_move": 154,
+    "moved_against_result": 9,
+    "moved_against_result_in_round_1": 7,
+    "largest_move_against_result": 359.0,
+    "mean_abs_post_minus_pre": 5.859982625581276,
+    "archive_copies_found": 19643,
+    "archive_copies_equal_to_feed": 19643
   },
   "chosen_C": {
     "logistic: rating_diff only": 0.01,
     "logistic: all features": 0.01
+  },
+  "elo_fit": {
+    "Elo (scale 400)": {
+      "scale": 400.0,
+      "draw_rate_at_equal_ratings": 0.12438699526084238
+    },
+    "Elo (fitted scale)": {
+      "scale": 569.0,
+      "draw_rate_at_equal_ratings": 0.10220930275331244
+    }
+  },
+  "validation_baselines": {
+    "class prior": {
+      "log_loss": 0.9277775542363612,
+      "brier": 0.5749500002618717,
+      "accuracy": 0.4756838905775076
+    },
+    "Elo (scale 400)": {
+      "log_loss": 0.8386968115960485,
+      "brier": 0.491446005113468,
+      "accuracy": 0.6616008105369807
+    },
+    "Elo (fitted scale)": {
+      "log_loss": 0.8154114836050644,
+      "brier": 0.47891206932360025,
+      "accuracy": 0.6616008105369807
+    }
   },
   "validation_grid": {
     "logistic: rating_diff only | C=0.001": 0.8227315453999657,
@@ -61,13 +92,21 @@
       "ece_D": 0.025950422216796047,
       "ece_L": 0.03533144736376367
     },
-    "Elo expectation + draw rate": {
-      "log_loss": 0.7837688943258573,
-      "brier": 0.4492541701055456,
+    "Elo (scale 400)": {
+      "log_loss": 0.7714365991316224,
+      "brier": 0.4482959519881416,
       "accuracy": 0.6949826130153999,
-      "ece_W": 0.06036728246861733,
-      "ece_D": 0.021835890874751632,
-      "ece_L": 0.05382494006543918
+      "ece_W": 0.05956538378467159,
+      "ece_D": 0.014465606614495502,
+      "ece_L": 0.05397832809603296
+    },
+    "Elo (fitted scale)": {
+      "log_loss": 0.7603211621293977,
+      "brier": 0.4423640094512025,
+      "accuracy": 0.6949826130153999,
+      "ece_W": 0.01693961869869702,
+      "ece_D": 0.016793323421342675,
+      "ece_L": 0.01759855724448001
     },
     "logistic: rating_diff only": {
       "log_loss": 0.7629253460684783,
@@ -95,23 +134,29 @@
     }
   },
   "bootstrap": {
-    "Elo vs class prior": {
-      "mean": 0.12325362879344832,
-      "lo": 0.09244041485925146,
-      "hi": 0.1527710785339254,
+    "Elo (scale 400) vs class prior": {
+      "mean": 0.13558592398768318,
+      "lo": 0.10592883756453772,
+      "hi": 0.16375692716402346,
       "share_positive": 1.0
     },
-    "logistic (rating_diff) vs Elo": {
-      "mean": 0.02084354825737892,
-      "lo": 0.008758620707311121,
-      "hi": 0.033855995792146924,
-      "share_positive": 1.0
+    "Elo (fitted scale) vs Elo (scale 400)": {
+      "mean": 0.011115437002224818,
+      "lo": 0.0026825452106905624,
+      "hi": 0.0198401411745708,
+      "share_positive": 0.99525
     },
-    "logistic (all) vs Elo": {
-      "mean": 0.02178047588918917,
-      "lo": 0.00910521892112217,
-      "hi": 0.03543178932827389,
-      "share_positive": 1.0
+    "logistic (all) vs Elo (scale 400)": {
+      "mean": 0.009448180694954324,
+      "lo": -0.0003970557681411705,
+      "hi": 0.01975199394401649,
+      "share_positive": 0.9685
+    },
+    "logistic (all) vs Elo (fitted scale)": {
+      "mean": -0.001667256307270496,
+      "lo": -0.005270889310770331,
+      "hi": 0.0019478801338691145,
+      "share_positive": 0.1885
     },
     "logistic (all) vs logistic (rating_diff)": {
       "mean": 0.0009369276318102474,

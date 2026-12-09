@@ -1,4 +1,4 @@
-"""Fit on train, choose regularisation on validation, refit on train+val, score the test tournament once.
+"""Fit on train, choose regularisation on validation, refit on train+val, score the test tournament.
 
 Writes reports/results.md, reports/metrics.json and reports/calibration.png.
 """
@@ -6,6 +6,7 @@ Writes reports/results.md, reports/metrics.json and reports/calibration.png.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 
 import matplotlib
 
@@ -18,10 +19,11 @@ from . import config  # noqa: E402
 from .evaluate import paired_bootstrap, per_game_log_loss, reliability, summarize  # noqa: E402
 from .features import FEATURES, build_features  # noqa: E402
 from .labels import CLASSES  # noqa: E402
-from .models import ClassPrior, EloBaseline, Logistic  # noqa: E402
+from .models import ClassPrior, EloBaseline, EloFittedScale, Logistic  # noqa: E402
 from .split import check_temporal, split_by_tournament  # noqa: E402
 
 C_GRID = [0.001, 0.01, 0.1, 1.0, 10.0]
+ELO, ELO_FIT = EloBaseline.name, EloFittedScale.name
 
 
 def md_table(df: pd.DataFrame, fmt: str = "{:.4f}") -> str:
@@ -42,22 +44,46 @@ def short(tid: str) -> str:
 
 
 def audit(games: pd.DataFrame) -> dict:
-    """Evidence that the API's game ratings are post-game, and that our pre-game ratings line up."""
-    out = {}
-    dec = games[(games.outcome != "D") & games.white_pre.notna()]
-    move = np.sign(dec.white_post - dec.white_pre)
-    want = np.where(dec.outcome == "W", 1, -1)
-    out["decisive_games_checked"] = int((move != 0).sum())
-    out["post_minus_pre_has_sign_of_result"] = float((move[move != 0] == want[move != 0]).mean())
-    both = games.white_pre.notna()
-    out["mean_abs_post_minus_pre"] = float((games.white_post - games.white_pre)[both].abs().mean())
-    m = []
-    for side in ("white", "black"):
-        ok = games[f"{side}_post_archive"].notna()
-        m.append((games.loc[ok, f"{side}_post_archive"] == games.loc[ok, f"{side}_post"]).to_numpy())
-    out["archive_rating_equals_feed_rating"] = float(np.concatenate(m).mean())
-    out["archive_copies_found"] = int(sum(len(x) for x in m))
-    return out
+    """Evidence, as counts, that the API's game ratings are post-game and that our pre-game ratings line up."""
+    sides = []
+    for side, won, lost in (("white", "W", "L"), ("black", "L", "W")):
+        sides.append(
+            pd.DataFrame(
+                {
+                    "move": games[f"{side}_post"] - games[f"{side}_pre"],
+                    "won": games.outcome == won,
+                    "lost": games.outcome == lost,
+                    "round": games["round"],
+                    "archive_equal": games[f"{side}_post_archive"] == games[f"{side}_post"],
+                    "archive_found": games[f"{side}_post_archive"].notna(),
+                }
+            )
+        )
+    long = pd.concat(sides, ignore_index=True)
+    dec = long[long.move.notna() & (long.won | long.lost)]
+    with_result = ((dec.move > 0) & dec.won) | ((dec.move < 0) & dec.lost)
+    against = dec[(dec.move != 0) & ~with_result]
+    return {
+        "decisive_player_games": int(len(dec)),
+        "moved_with_result": int(with_result.sum()),
+        "did_not_move": int((dec.move == 0).sum()),
+        "moved_against_result": int(len(against)),
+        "moved_against_result_in_round_1": int((against["round"] == 1).sum()),
+        "largest_move_against_result": float(against.move.abs().max()) if len(against) else 0.0,
+        "mean_abs_post_minus_pre": float(long.move.abs().mean()),
+        "archive_copies_found": int(long.archive_found.sum()),
+        "archive_copies_equal_to_feed": int((long.archive_found & long.archive_equal).sum()),
+    }
+
+
+def lookback_days(games: pd.DataFrame) -> tuple[int, int]:
+    """Shortest and longest rating lookback: from the 1st of the month before a tournament to its start."""
+    days = []
+    for ts in games["tournament_start"].unique():
+        d = datetime.fromtimestamp(int(ts), tz=timezone.utc).date()
+        first_of_previous = d.replace(year=d.year - 1, month=12, day=1) if d.month == 1 else d.replace(month=d.month - 1, day=1)
+        days.append((d - first_of_previous).days)
+    return min(days), max(days)
 
 
 def fit_eval(models: dict, Xtr, ytr, Xte, yte) -> tuple[pd.DataFrame, dict]:
@@ -109,7 +135,7 @@ def run() -> dict:
                 best = (C, ll)
         chosen[label] = best[0]
     val_base, _ = fit_eval(
-        {"class prior": ClassPrior(), "Elo expectation + draw rate": EloBaseline()},
+        {"class prior": ClassPrior(), ELO: EloBaseline(), ELO_FIT: EloFittedScale()},
         X.loc[idx["train"]], y[idx["train"]], X.loc[idx["val"]], y[idx["val"]],
     )
     val_grid = pd.Series(val_rows).unstack(0)
@@ -118,12 +144,14 @@ def run() -> dict:
     # ---- Test: refit on train+val, score once ------------------------------------------------------
     models = {
         "class prior": ClassPrior(),
-        "Elo expectation + draw rate": EloBaseline(),
+        ELO: EloBaseline(),
+        ELO_FIT: EloFittedScale(),
         "logistic: rating_diff only": Logistic(["rating_diff"], chosen["logistic: rating_diff only"]),
         "logistic: all features": Logistic(FEATURES, chosen["logistic: all features"]),
     }
     Xtv, ytv, Xte, yte = X.loc[idx["trainval"]], y[idx["trainval"]], X.loc[idx["test"]], y[idx["test"]]
     test_table, probs = fit_eval(models, Xtv, ytv, Xte, yte)
+    elo_fit = {k: {"scale": float(models[k].scale_), "draw_rate_at_equal_ratings": float(models[k].draw_rate_)} for k in (ELO, ELO_FIT)}
     majority = ytv.value_counts().idxmax()
     test_table.loc["class prior", "accuracy"] = float((yte == majority).mean())  # majority-class accuracy
 
@@ -134,9 +162,10 @@ def run() -> dict:
 
     ll = {k: per_game_log_loss(yte, P) for k, P in probs.items()}
     boot = {
-        "Elo vs class prior": paired_bootstrap(ll["class prior"], ll["Elo expectation + draw rate"]),
-        "logistic (rating_diff) vs Elo": paired_bootstrap(ll["Elo expectation + draw rate"], ll["logistic: rating_diff only"]),
-        "logistic (all) vs Elo": paired_bootstrap(ll["Elo expectation + draw rate"], ll["logistic: all features"]),
+        "Elo (scale 400) vs class prior": paired_bootstrap(ll["class prior"], ll[ELO]),
+        "Elo (fitted scale) vs Elo (scale 400)": paired_bootstrap(ll[ELO], ll[ELO_FIT]),
+        "logistic (all) vs Elo (scale 400)": paired_bootstrap(ll[ELO], ll["logistic: all features"]),
+        "logistic (all) vs Elo (fitted scale)": paired_bootstrap(ll[ELO_FIT], ll["logistic: all features"]),
         "logistic (all) vs logistic (rating_diff)": paired_bootstrap(ll["logistic: rating_diff only"], ll["logistic: all features"]),
     }
     boot_table = pd.DataFrame(boot).T[["mean", "lo", "hi", "share_positive"]]
@@ -149,7 +178,8 @@ def run() -> dict:
         {
             "games": pd.Series(rnd).value_counts().sort_index(),
             "draw rate": pd.Series(yte.to_numpy() == "D").groupby(rnd).mean(),
-            "Elo log loss": pd.Series(ll["Elo expectation + draw rate"]).groupby(rnd).mean(),
+            "Elo (scale 400) log loss": pd.Series(ll[ELO]).groupby(rnd).mean(),
+            "Elo (fitted scale) log loss": pd.Series(ll[ELO_FIT]).groupby(rnd).mean(),
             "logistic (all) log loss": pd.Series(ll["logistic: all features"]).groupby(rnd).mean(),
         }
     )
@@ -163,7 +193,7 @@ def run() -> dict:
             "games": yte.groupby(q, observed=True).size(),
             "observed draw rate": (yte == "D").groupby(q, observed=True).mean(),
             "logistic P(draw)": pd.Series(pall[:, 1], index=Xte.index).groupby(q, observed=True).mean(),
-            "Elo P(draw)": pd.Series(probs["Elo expectation + draw rate"][:, 1], index=Xte.index).groupby(q, observed=True).mean(),
+            "Elo (scale 400) P(draw)": pd.Series(probs[ELO][:, 1], index=Xte.index).groupby(q, observed=True).mean(),
         }
     )
     draws.index = [f"{int(i.left)}–{int(i.right)}" for i in draws.index]
@@ -173,12 +203,13 @@ def run() -> dict:
     coefs.index.name = "class (coef. per 1 sd)"
 
     aud = audit(games)
+    look_lo, look_hi = lookback_days(games)
 
     # ---- Calibration plot ---------------------------------------------------------------------------
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
     for k, (ax, c) in enumerate(zip(axes, ("White wins", "Draw", "Black wins"))):
-        for name, style in (("Elo expectation + draw rate", "s--"), ("logistic: all features", "o-")):
+        for name, style in ((ELO, "s--"), (ELO_FIT, "^:"), ("logistic: all features", "o-")):
             t = reliability(yte, probs[name], k)
             ax.plot(t["mean_pred"], t["observed"], style, label=name, ms=4)
         hi = 0.25 if k == 1 else 1.0
@@ -203,15 +234,21 @@ def run() -> dict:
         "## Data",
         md_table(summary, "{:.3f}"),
         "",
-        f"{excluded} of {len(games)} games are excluded because a player had no rated blitz game before the tournament "
-        "game in that month or the month before (or their archive is no longer public).",
+        f"{excluded} of {len(games)} games are excluded because a player has no pre-game rating: no earlier rated blitz game "
+        f"in the tournament's calendar month or the one before (a lookback of {look_lo} to {look_hi} days, depending on the date), "
+        "or an archive that is no longer public.",
         "",
         "## Leakage audit (real data)",
-        f"- The API's `rating` on a game is the rating **after** it: in {aud['post_minus_pre_has_sign_of_result']:.1%} of "
-        f"{aud['decisive_games_checked']} decisive games, White's reported rating minus White's true pre-game rating moved "
-        f"in the direction of the result (mean absolute move {aud['mean_abs_post_minus_pre']:.1f} points).",
+        f"- The API's `rating` on a game is the rating **after** it. In {aud['decisive_player_games']} decisive player-games with a "
+        f"pre-game rating, the reported rating minus the pre-game rating moved with the result in {aud['moved_with_result']}, "
+        f"did not move in {aud['did_not_move']} (ratings are whole numbers) and moved against the result in "
+        f"{aud['moved_against_result']}. The mean absolute move is {aud['mean_abs_post_minus_pre']:.1f} points.",
+        f"- Those {aud['moved_against_result']} are rating changes that the previous game cannot explain: a change made without a game, "
+        f"or a second game overlapping this one. {aud['moved_against_result_in_round_1']} are in round 1, where the previous game "
+        f"can be days old, and the largest is {aud['largest_move_against_result']:.0f} points. So the pre-game rating is the rating "
+        "after the previous game, which is not always the rating in force at the start.",
         f"- The archive's copy of each tournament game reports the same rating as the tournament feed in "
-        f"{aud['archive_rating_equals_feed_rating']:.2%} of {aud['archive_copies_found']} player-games.",
+        f"{aud['archive_copies_equal_to_feed']} of {aud['archive_copies_found']} player-games.",
         "- Splits: every validation game starts after the last training game ends, and every test game after the last validation game (checked in code).",
         "- Features are invariant to the outcome and post-game ratings of the current and later rounds (`tests/test_features.py`).",
         "",
@@ -224,8 +261,13 @@ def run() -> dict:
         "",
         f"Chosen C: {json.dumps(chosen)}",
         "",
-        "## Test (refit on train+val, scored once)",
+        "## Test (refit on train+val)",
         md_table(test_table[["log_loss", "brier", "accuracy", "ece_W", "ece_D", "ece_L"]]),
+        "",
+        "Both Elo rows use P(draw) = 4 x d x E(1 - E), where E is the Elo expected score and d, the draw rate between equally "
+        "rated players, is set so that the mean predicted draw probability equals the draw rate of the fitting games. "
+        f"Fitted on train+val: d = {elo_fit[ELO]['draw_rate_at_equal_ratings']:.3f} at scale 400; "
+        f"the fitted scale is {elo_fit[ELO_FIT]['scale']:.0f} rating points, with d = {elo_fit[ELO_FIT]['draw_rate_at_equal_ratings']:.3f}.",
         "",
         "Accuracy for the class prior is majority-class accuracy (always predict a White win). "
         "ECE is expected calibration error per class with 10 equal-count bins. "
@@ -254,6 +296,8 @@ def run() -> dict:
         excluded_games=excluded,
         audit=aud,
         chosen_C=chosen,
+        elo_fit=elo_fit,
+        validation_baselines={k: dict(v) for k, v in val_base[["log_loss", "brier", "accuracy"]].iterrows()},
         validation_grid={f"{k[0]} | C={k[1]}": v for k, v in val_rows.items()},
         test={k: dict(v) for k, v in test_table.iterrows()},
         bootstrap=boot,
