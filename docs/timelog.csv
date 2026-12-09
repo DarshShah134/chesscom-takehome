@@ -11,6 +11,14 @@ docs+review,start,2026-12-09T16:54:25Z
 docs+review,end,2026-12-09T17:01:37Z
 packaging,start,2026-12-09T17:01:37Z
 packaging,end,2026-12-09T17:02:53Z
+design-review:fable-review,start,2026-12-09T18:30:04Z
+design-review:fable-review,end,2026-12-09T18:39:20Z
+design-review:fable-revision,start,2026-12-09T18:40:07Z
+design-review:fable-revision,end,2026-12-09T18:46:42Z
+design-review:second-review,start,2026-12-09T18:48:37Z
+design-review:second-review,end,2026-12-09T18:51:17Z
+design-review:merge,start,2026-12-09T18:51:17Z
+design-review:merge,end,2026-12-09T18:52:26Z
 rolling:discovery+download,start,2026-12-09T18:36:21Z
 rolling:spec+tests+code,start,2026-12-09T19:15:02Z
 rolling:discovery+download,end,2026-12-09T19:55:49Z
