@@ -57,6 +57,40 @@ def tournament_games(client: Client, tid: str) -> pd.DataFrame:
     return df
 
 
+_TT_ID = re.compile(r"^titled-tuesday-blitz-[a-z]+-\d{2}-(\d{4})-\d+$")
+
+
+def discover_tournaments(client: Client, seed_players: list[str], year: int) -> pd.DataFrame:
+    """All finished Titled Tuesday blitz events of `year` that appear in any seed player's tournament list.
+
+    The API has no tournament search, so regular participants' histories are the index. Each
+    candidate is then fetched to confirm its start time, status and number of rounds.
+    """
+    ids = set()
+    for p in seed_players:
+        data = client.get(f"player/{p}/tournaments") or {}
+        for t in data.get("finished", []):
+            tid = t["@id"].rstrip("/").rsplit("/", 1)[-1]
+            m = _TT_ID.match(tid)
+            if m and int(m.group(1)) == year:
+                ids.add(tid)
+    rows = []
+    for tid in sorted(ids):
+        t = client.get(f"tournament/{tid}")
+        if not t or t.get("status") != "finished":
+            continue
+        rows.append(
+            dict(
+                tournament=tid,
+                start_time=t["start_time"],
+                date=datetime.fromtimestamp(t["start_time"], tz=timezone.utc).strftime("%Y-%m-%d"),
+                rounds=len(t.get("rounds", [])),
+                players=t.get("settings", {}).get("registered_user_count"),
+            )
+        )
+    return pd.DataFrame(rows).sort_values("start_time").reset_index(drop=True)
+
+
 def month_of(ts: int) -> tuple[int, int]:
     d = datetime.fromtimestamp(ts, tz=timezone.utc)
     return d.year, d.month

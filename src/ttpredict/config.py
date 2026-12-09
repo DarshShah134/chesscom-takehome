@@ -23,3 +23,9 @@ TOURNAMENTS = [
 
 def split_ids(name: str) -> list[str]:
     return [tid for tid, split in TOURNAMENTS if split == name]
+
+
+# Rolling-origin evaluation: every 2026 Titled Tuesday, found by `ttpredict discover`.
+ROLLING_TOURNAMENTS = ROOT / "data" / "tournaments_2026.csv"
+ROLLING_GAMES = PROCESSED_DIR / "games_2026.csv.gz"
+ROLLING_MIN_TRAIN = 3  # tournaments in the first fold's training set (plus one for validation)

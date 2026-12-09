@@ -11,3 +11,9 @@ docs+review,start,2026-12-09T16:54:25Z
 docs+review,end,2026-12-09T17:01:37Z
 packaging,start,2026-12-09T17:01:37Z
 packaging,end,2026-12-09T17:02:53Z
+rolling:discovery+download,start,2026-12-09T18:36:21Z
+rolling:spec+tests+code,start,2026-12-09T19:15:02Z
+rolling:discovery+download,end,2026-12-09T19:55:49Z
+rolling:spec+tests+code,end,2026-12-09T20:00:46Z
+rolling:packaging,start,2026-12-09T20:00:46Z
+rolling:packaging,end,2026-12-09T20:01:46Z

@@ -58,3 +58,26 @@ def paired_bootstrap(loss_a: np.ndarray, loss_b: np.ndarray, n_boot: int = 4000,
     rng = np.random.default_rng(seed)
     boots = d[rng.integers(0, len(d), size=(n_boot, len(d)))].mean(axis=1)
     return dict(mean=float(d.mean()), lo=float(np.quantile(boots, 0.025)), hi=float(np.quantile(boots, 0.975)), share_positive=float((boots > 0).mean()))
+
+
+def cluster_bootstrap(d, clusters, n_boot: int = 4000, seed: int = 0) -> dict:
+    """Pooled mean of per-game values d, with a 95% interval from resampling whole clusters (e.g. weeks).
+
+    Games in one tournament share players and conditions on the day, so resampling tournaments
+    rather than games gives an honest interval for "how much would this hold up in other weeks".
+    """
+    d = np.asarray(d, dtype=float)
+    ids = pd.factorize(np.asarray(clusters))[0]
+    k = ids.max() + 1
+    sums = np.bincount(ids, weights=d, minlength=k)
+    counts = np.bincount(ids, minlength=k).astype(float)
+    rng = np.random.default_rng(seed)
+    pick = rng.integers(0, k, size=(n_boot, k))
+    boots = sums[pick].sum(axis=1) / counts[pick].sum(axis=1)
+    return dict(
+        mean=float(d.mean()),
+        lo=float(np.quantile(boots, 0.025)),
+        hi=float(np.quantile(boots, 0.975)),
+        share_positive=float((boots > 0).mean()),
+        clusters=int(k),
+    )

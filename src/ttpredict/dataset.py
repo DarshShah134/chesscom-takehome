@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from concurrent.futures import ThreadPoolExecutor
+
 from .api import Client
 from .collect import fetch_archives, month_of, prev_month, tournament_games
 from .ratings import pregame_ratings
@@ -42,7 +44,9 @@ def _feed_history(games: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_games(client: Client, tournament_ids: list[str], workers: int = 1, log=print) -> pd.DataFrame:
-    games = pd.concat([tournament_games(client, tid) for tid in tournament_ids], ignore_index=True)
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        parts = list(ex.map(lambda tid: tournament_games(client, tid), tournament_ids))
+    games = pd.concat(parts, ignore_index=True)
     log(f"tournament games: {len(games)} across {games.tournament.nunique()} tournaments")
     n0 = len(games)
     games = games[(games.rated == True) & (games.rules == "chess") & (games.time_class == "blitz")]  # noqa: E712

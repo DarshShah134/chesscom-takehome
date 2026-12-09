@@ -12,10 +12,18 @@
 | features+models | 16:43 | 16:54 | 11 |
 | docs+review | 16:54 | 17:01 | 7 |
 | packaging | 17:01 | 17:02 | 1 |
-| **Elapsed, first start to last end** | 16:29 | 17:02 | **34** |
+| rolling:discovery+download | 18:36 | 19:55 | 79 |
+| rolling:spec+tests+code | 19:15 | 20:00 | 46 |
+| rolling:packaging | 20:00 | 20:01 | 1 |
+| **Active time (overlaps counted once)** | 16:29 | 20:01 | **119** |
 
 - Data collection mostly waited on the background download (1,669 API requests, 11 minutes). Features, models and evaluation were written while it ran, so the phase minutes overlap and add up to more than the elapsed time.
 - "docs+review" covers the write-up and an independent read-only code review by a second agent. "packaging" covers the time breakdown, the transcript and final checks.
+- **The rolling phases** (prefix `rolling:`) are the walk-forward evaluation over all of 2026, added after the first version. Its download took 41 minutes (11,136 API requests), and the code was written while it ran.
+  - The start of "rolling:spec+tests+code" is the creation time of `tests/test_rolling.py`, the first file of that phase. I forgot to log it when it happened. It comes from the file system, not from an estimate.
+  - That phase also covers the rolling write-up.
+- Between 17:02 and 18:28 UTC nothing was running, so "active time" counts only the logged phases, with overlaps counted once.
+- **The design review** ran in a separate side chat: a review of the Elo baselines by the Fable model, which produced commit d3ae907. From the first to the last timestamp of its transcript that is 18:28–18:53 UTC, 24 minutes. It mostly overlapped the rolling download, and it is not included in the active-time total above.
 
 ## My own time (Darsh, to fill in)
 
@@ -37,4 +45,6 @@
   - It found no serious defects and three minor points. All three were fixed: a missing-start-time edge case, a leakage test for the rating lookup, and three wording corrections.
   - Its report is in the transcript.
   - The review was meant to come from a different model family (OpenAI Codex), but both attempts failed to connect to its service.
-- **Human decisions** (Darsh, to fill in): the track, what to change after review, and the final check of the numbers.
+- **The design review.** At Darsh's request, the Fable model reviewed the design in a side chat. It found the Elo baseline handicapped, fixed it, and revised the headline (commit d3ae907).
+- **The walk-forward year.** The full-year test (section 7 of `DECISIONS.md`) then confirmed the rating-scale finding and showed a small but consistent gain from the regression, which revised the headline once more.
+- **Human decisions** (Darsh, to fill in): the track (Option A), the public repo, asking for the design review and the walk-forward year, and the final check of the numbers.

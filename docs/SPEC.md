@@ -60,5 +60,24 @@ Every test game starts after every training game ends.
 6. Elo baselines: probabilities are positive and sum to 1 with no floor on the underdog, P(W) + P(D)/2 = E at every rating gap, P(W) = P(L) when the ratings are equal, P(W) rises with `rating_diff`, and each fit uses only the rows passed to it.
 7. Data audit, on real data once it is cached: the archive's rating for each tournament game equals the tournament feed's rating, and the pre-game rating for round *r*+1 equals the post-game rating for round *r* when a player plays consecutive rounds.
 
+## Rolling-origin evaluation (added 2026-12-09, after the main analysis)
+The main analysis has one test tournament, and its Elo baselines were revised after that tournament had been scored. The rolling evaluation checks both on weeks that played no part in those choices.
+
+- **Data.** Every 2026 Titled Tuesday, from 01-06 to 12-08: 49 events. They are found with `ttpredict discover`. The API has no tournament search, so the index is the tournament lists of the regular players from the main analysis. The data goes through the same pipeline and the same pre-game rating rule.
+- **Folds.** For each tournament *t* from the fifth onward, in start-time order:
+  - test on *t*;
+  - choose C on *t*−1;
+  - train on every tournament before *t*−1 (an expanding window).
+
+  The final models are refit on train plus validation. They are the same five models as the main analysis, plus the leaky demonstration.
+- **Metrics.**
+  - Log loss pooled over every test game, and per week.
+  - The gain of one model over another, with a 95% interval from a bootstrap that resamples whole weeks, and the share of weeks in which the gain is positive.
+  - The same summary for the test weeks outside the main analysis's window (02-10 to 03-10).
+- **Checks** (`tests/test_rolling.py`):
+  - folds walk forward, and training never includes the validation or test tournament;
+  - a fold's test predictions do not change when the outcomes of the test week or later weeks change;
+  - the bootstrap resamples whole weeks.
+
 ## One command
-`uv run ttpredict all` (or `make`): fetch with caching, build the dataset, check for leakage, train, evaluate, and write `reports/`.
+`uv run ttpredict all` (or `make`): fetch with caching, build the dataset, check for leakage, train, evaluate, and write `reports/`. The rolling evaluation is a separate command, `uv run ttpredict rolling`, because its first run downloads much more data.

@@ -9,10 +9,18 @@ Chess.com Engineering Internship (AI/ML) take-home, **Option A**. The question: 
    - the class prior scores 0.907;
    - the standard Elo curve (scale 400) scores 0.771;
    - the same Elo curve with its scale fitted (569 in place of 400) scores 0.760, which is as good as the regression.
-3. **The whole gain is one number: the rating scale.** Standard Elo is overconfident for titled blitz.
-   - Refitting its scale is worth 0.011 in log loss, with a 95% bootstrap interval of 0.003 to 0.020.
-   - Beyond that, neither the regression nor its extra features add anything measurable (−0.002, interval −0.005 to +0.002).
+3. **Most of the gain is one number: the rating scale.** Standard Elo is overconfident for titled blitz.
+   - Refitting its scale is worth 0.011 in log loss on the test week, with a 95% bootstrap interval of 0.003 to 0.020.
+   - On that one week, neither the regression nor its extra features add anything measurable beyond the refitted scale (−0.002, interval −0.005 to +0.002). Point 5 revises this.
 4. **The leak would have been worth more than the model.** The same model fed the API's post-game ratings scores 0.732. The leak is worth 0.030, nearly three times what refitting the scale is worth.
+5. **A full year of walk-forward tests confirms the scale and revises the rest.** This covers every 2026 Titled Tuesday: 45 test weeks and 88,233 games. Each week is predicted only from earlier weeks.
+   - Refitting the scale gains **0.022**. The interval from resampling whole weeks is 0.021 to 0.024, and the gain is positive in all 45 weeks. The fitted scale settles near 590.
+   - The regression adds a further **0.003** (interval 0.0025 to 0.0037), positive in 42 of 45 weeks. It learns two things Elo cannot express:
+     - White's first-move edge: White wins 48.4% of games and Black 43.0%;
+     - draws rising with the strength of the game, from 6.7% to 11.2% across rating quintiles.
+   - 03-10 was one of the three weeks in which the regression did not help.
+   - Results on the 40 weeks outside the main analysis's window, which played no part in any design choice, are the same.
+   - The leak is worth 0.027, and it shows up in every week. The full report is in [`reports/rolling.md`](reports/rolling.md).
 
 | Test, 2026-03-10 | Log loss | Brier score | Accuracy |
 |---|---|---|---|
@@ -21,6 +29,14 @@ Chess.com Engineering Internship (AI/ML) take-home, **Option A**. The question: 
 | Elo, fitted scale (569) | 0.760 | 0.442 | 0.695 |
 | **Logistic regression (pre-game features)** | **0.762** | **0.444** | **0.696** |
 | *Leaky: same model on post-game ratings* | *0.732* | *0.422* | *0.697* |
+
+| Walk-forward, 45 weeks of 2026 (88,233 games) | Pooled log loss |
+|---|---|
+| Class prior | 0.924 |
+| Elo, standard scale 400 | 0.819 |
+| Elo, fitted scale | 0.796 |
+| **Logistic regression (pre-game features)** | **0.793** |
+| *Leaky: same model on post-game ratings* | *0.766* |
 
 The details:
 
@@ -39,6 +55,10 @@ uv run ttpredict all
 
 - **First run.** It downloads about 1,500 API responses (five tournaments, plus one monthly game archive per player per month). They are cached gzipped in `data/raw/` (about 300 MB), so later runs make no network calls. Requests are serial by default, as Chess.com asks of API clients, and the first run takes roughly 20 minutes. With `uv run ttpredict all --workers 2` it took 11 minutes (1,669 requests).
 - **Quick path (seconds).** `uv run ttpredict model` rebuilds `reports/` from the committed snapshot `data/processed/games.csv`.
+- **Rolling evaluation over all of 2026 (optional).** `uv run ttpredict rolling` runs a walk-forward test over all 49 Titled Tuesdays of 2026 and writes `reports/rolling.md`.
+  - With the committed snapshot `data/processed/games_2026.csv.gz`, it runs offline in a few minutes.
+  - Delete the snapshot, or pass `--rebuild`, to fetch everything from the API again. That is a much larger download, so use `--workers 3`.
+  - `uv run ttpredict discover` rebuilds the tournament list, `data/tournaments_2026.csv`.
 - **Tests.** Run `uv run pytest`. The unit tests always run. The data audits run once `data/processed/games.csv` exists.
 - **Without uv:**
 
@@ -88,4 +108,4 @@ reports/results.md, metrics.json, calibration.png
 | `docs/DECISIONS.md` | main decisions, trade-offs, an honest view of model quality, and next steps |
 | `docs/TIME.md` | time spent, by phase, from logged timestamps |
 | `docs/transcripts/` | the AI agent transcript |
-| `reports/` | generated results |
+| `reports/` | generated results: `results.md` for the main analysis, `rolling.md` for the walk-forward year |
