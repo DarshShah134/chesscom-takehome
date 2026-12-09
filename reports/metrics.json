@@ -1,0 +1,123 @@
+{
+  "data": [
+    {
+      "split": "train",
+      "games": 5795,
+      "used": 5759,
+      "white win": 0.48949470394165656,
+      "draw": 0.07692307692307693,
+      "black win": 0.43358221913526657,
+      "tournaments": "february-10-2026, february-17-2026, february-24-2026"
+    },
+    {
+      "split": "val",
+      "games": 1994,
+      "used": 1974,
+      "white win": 0.4756838905775076,
+      "draw": 0.08662613981762918,
+      "black win": 0.4376899696048632,
+      "tournaments": "march-03-2026"
+    },
+    {
+      "split": "test",
+      "games": 2038,
+      "used": 2013,
+      "white win": 0.47391952309985097,
+      "draw": 0.07451564828614009,
+      "black win": 0.45156482861400893,
+      "tournaments": "march-10-2026"
+    }
+  ],
+  "excluded_games": 81,
+  "audit": {
+    "decisive_games_checked": 8945,
+    "post_minus_pre_has_sign_of_result": 0.9995528228060369,
+    "mean_abs_post_minus_pre": 5.902125051082959,
+    "archive_rating_equals_feed_rating": 1.0,
+    "archive_copies_found": 19643
+  },
+  "chosen_C": {
+    "logistic: rating_diff only": 0.01,
+    "logistic: all features": 0.01
+  },
+  "validation_grid": {
+    "logistic: rating_diff only | C=0.001": 0.8227315453999657,
+    "logistic: rating_diff only | C=0.01": 0.8137369049343488,
+    "logistic: rating_diff only | C=0.1": 0.814421024399753,
+    "logistic: rating_diff only | C=1.0": 0.8145347445182458,
+    "logistic: rating_diff only | C=10.0": 0.8145466454406787,
+    "logistic: all features | C=0.001": 0.8218297452826814,
+    "logistic: all features | C=0.01": 0.8131706338435692,
+    "logistic: all features | C=0.1": 0.8144093278879814,
+    "logistic: all features | C=1.0": 0.8146199008708896,
+    "logistic: all features | C=10.0": 0.8146421889667134
+  },
+  "test": {
+    "class prior": {
+      "log_loss": 0.9070225231193055,
+      "brier": 0.5663927224679988,
+      "accuracy": 0.47391952309985097,
+      "ece_W": 0.042162771161124,
+      "ece_D": 0.025950422216796047,
+      "ece_L": 0.03533144736376367
+    },
+    "Elo expectation + draw rate": {
+      "log_loss": 0.7837688943258573,
+      "brier": 0.4492541701055456,
+      "accuracy": 0.6949826130153999,
+      "ece_W": 0.06036728246861733,
+      "ece_D": 0.021835890874751632,
+      "ece_L": 0.05382494006543918
+    },
+    "logistic: rating_diff only": {
+      "log_loss": 0.7629253460684783,
+      "brier": 0.44354512661400786,
+      "accuracy": 0.6954793840039741,
+      "ece_W": 0.02485771022315722,
+      "ece_D": 0.014581603018997105,
+      "ece_L": 0.02541025114360902
+    },
+    "logistic: all features": {
+      "log_loss": 0.761988418436668,
+      "brier": 0.44365776160968107,
+      "accuracy": 0.6959761549925484,
+      "ece_W": 0.025599276275078655,
+      "ece_D": 0.016337792792077564,
+      "ece_L": 0.026967499394407603
+    },
+    "LEAKY: all features on post-game ratings": {
+      "log_loss": 0.7317877056120328,
+      "brier": 0.4219708137907849,
+      "accuracy": 0.696969696969697,
+      "ece_W": 0.07695325255327706,
+      "ece_D": 0.017227906202816338,
+      "ece_L": 0.07018991632146006
+    }
+  },
+  "bootstrap": {
+    "Elo vs class prior": {
+      "mean": 0.12325362879344832,
+      "lo": 0.09244041485925146,
+      "hi": 0.1527710785339254,
+      "share_positive": 1.0
+    },
+    "logistic (rating_diff) vs Elo": {
+      "mean": 0.02084354825737892,
+      "lo": 0.008758620707311121,
+      "hi": 0.033855995792146924,
+      "share_positive": 1.0
+    },
+    "logistic (all) vs Elo": {
+      "mean": 0.02178047588918917,
+      "lo": 0.00910521892112217,
+      "hi": 0.03543178932827389,
+      "share_positive": 1.0
+    },
+    "logistic (all) vs logistic (rating_diff)": {
+      "mean": 0.0009369276318102474,
+      "lo": -0.0016044142227666554,
+      "hi": 0.003564280809765821,
+      "share_positive": 0.761
+    }
+  }
+}
