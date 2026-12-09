@@ -49,12 +49,14 @@ def build_games(client: Client, tournament_ids: list[str], workers: int = 1, log
     games = games.drop_duplicates("url").reset_index(drop=True)
     if len(games) != n0:
         log(f"dropped {n0 - len(games)} unrated, non-standard or duplicate games")
-    missing_start = games["start_time"].isna().sum()
-    # Without a start time, fall back to the game's own end time; the lookup then skips the game itself.
-    games["start_time"] = games["start_time"].fillna(games["end_time"]).astype("int64")
+    missing_start = int(games["start_time"].isna().sum())
+    # All games of a Swiss round start together, so a missing start time is the round's earliest one.
+    # If the whole round lacks start times, the game gets no pre-game rating and is excluded.
+    round_start = games.groupby(["tournament", "round"])["start_time"].transform("min")
+    games["start_time"] = games["start_time"].fillna(round_start).astype("Int64")
 
     q = _queries(games)
-    keys = {(p, *month_of(t)) for p, t in zip(q.player, q.start_time)}
+    keys = {(p, *month_of(int(t))) for p, t in zip(q.player, q.start_time) if pd.notna(t)}
     log(f"player-month archives needed: {len(keys)}")
     hist = fetch_archives(client, list(keys), workers=workers)
     history = pd.concat([hist, _feed_history(games)], ignore_index=True)
@@ -62,7 +64,7 @@ def build_games(client: Client, tournament_ids: list[str], workers: int = 1, log
 
     # Players with no earlier game in the month: look in the previous month's archive too.
     miss = q[pre.isna()]
-    keys2 = {(p, *prev_month(*month_of(t))) for p, t in zip(miss.player, miss.start_time)} - keys
+    keys2 = {(p, *prev_month(*month_of(int(t)))) for p, t in zip(miss.player, miss.start_time) if pd.notna(t)} - keys
     if keys2:
         log(f"previous-month archives needed: {len(keys2)}")
         hist2 = fetch_archives(client, list(keys2), workers=workers)

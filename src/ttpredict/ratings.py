@@ -16,14 +16,20 @@ def pregame_ratings(history: pd.DataFrame, queries: pd.DataFrame) -> pd.Series:
 
     history: one row per (player, game) with columns player, end_time, rating (post-game),
              time_class, rated, rules, url.
-    Returns a float Series on queries.index; NaN where the player has no earlier qualifying game.
+    Returns a float Series on queries.index; NaN where the player has no earlier qualifying game,
+    or where the start time is unknown.
     """
+    out = pd.Series(np.nan, index=queries.index, dtype=float)
+    known = queries["start_time"].notna()
+    if not known.any():
+        return out
+    queries = queries[known]
     ok = (history["time_class"] == "blitz") & history["rated"].astype(bool) & (history["rules"] == "chess")
     h = history.loc[ok, ["player", "end_time", "rating", "url"]].copy()
     h["end_time"] = h["end_time"].astype("int64")
     h = h.sort_values(["player", "end_time"], kind="stable").drop_duplicates(["player", "url"], keep="first")
-    # If the as-of match is the target game itself (only possible with a bad start time), fall back
-    # to the game before it.
+    # Guard: if the as-of match is the target game itself (only possible if a start time were later
+    # than the game's own end), use the game before it.
     h["prev_rating"] = h.groupby("player")["rating"].shift(1)
     h = h.rename(columns={"url": "matched_url"}).sort_values("end_time", kind="stable")
 
@@ -38,6 +44,7 @@ def pregame_ratings(history: pd.DataFrame, queries: pd.DataFrame) -> pd.Series:
 
     m = pd.merge_asof(q, h, left_on="start_time", right_on="end_time", by="player", direction="backward")
     value = np.where(m["matched_url"].to_numpy() == m["url"].to_numpy(), m["prev_rating"], m["rating"])
-    out = np.full(len(queries), np.nan)
-    out[m["_pos"].to_numpy()] = value.astype(float)
-    return pd.Series(out, index=queries.index, dtype=float)
+    found = np.full(len(queries), np.nan)
+    found[m["_pos"].to_numpy()] = value.astype(float)
+    out.loc[queries.index] = found
+    return out

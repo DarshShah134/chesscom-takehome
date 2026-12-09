@@ -49,3 +49,24 @@ def test_players_do_not_mix_and_index_is_kept():
     assert list(out.index) == [10, 11]
     assert out.loc[10] == 2400
     assert out.loc[11] == 2480
+
+
+def test_invariant_to_the_game_itself_and_later_games():
+    """Leakage test for the lookup: rewriting the ratings of every game that ends after the
+    target game starts (including the target game) must not change the pre-game rating."""
+    h = _history()
+    q = pd.DataFrame({"player": ["alice", "alice", "bob"], "start_time": [450, 650, 60], "url": ["g5", "g6", "b2"]})
+    base = pregame_ratings(h, q)
+    for i, start in enumerate(q["start_time"]):
+        player = q["player"].iloc[i]
+        later = (h["player"] == player) & (h["end_time"] > start)
+        changed = h.copy()
+        changed.loc[later, "rating"] = changed.loc[later, "rating"] + 1000
+        assert pregame_ratings(changed, q).iloc[i] == base.iloc[i]
+
+
+def test_missing_start_time_gives_no_rating():
+    q = pd.DataFrame({"player": ["alice", "alice"], "start_time": [None, 450], "url": ["g5", "g5"]})
+    out = pregame_ratings(_history(), q)
+    assert math.isnan(out.iloc[0])
+    assert out.iloc[1] == 2500

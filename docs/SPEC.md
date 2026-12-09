@@ -49,7 +49,11 @@ Every test game starts after every training game ends.
 
 ## Acceptance checks (tests)
 1. Labels: every Chess.com result code maps to W, D or L from White's side, and unknown codes raise.
-2. Pre-game rating: uses only earlier-ending rated blitz games, ignores other time classes, unrated games and the game itself, and returns missing when there is no history.
+2. Pre-game rating:
+   - uses only earlier-ending rated blitz games;
+   - ignores other time classes, unrated games and the game itself;
+   - returns missing when there is no history or no start time;
+   - does not change when the ratings of the game itself or any later game change. This last check was added after the independent review.
 3. Leakage invariance: changing the outcomes and post-game ratings of round *r* and every later round leaves the features of rounds ≤ *r* unchanged.
 4. Feature list: contains no post-game or outcome-derived column.
 5. Split: no tournament is in two splits, and every test game starts after the last training game ends.

@@ -8,10 +8,10 @@ The obvious feature for this task is the two players' ratings, and every game in
 
 **The fix.** A player's rating going into a game equals the rating reported for their *previous* rated, standard blitz game: the latest one that ended at or before this game started. The pipeline fetches each player's monthly game archive and takes that game's rating. If the tournament game is the player's first blitz game of the month, it also fetches the previous month's archive.
 
-- This is exact for every game, including round 1, and it still holds if a player played other blitz games between rounds.
+- This is exact wherever the player has an earlier rated blitz game in that month or the month before, which covers 99.2% of games, including round 1. It still holds if a player played other blitz games between rounds. The reviewer found 4 such cases, games that ended 41–259 seconds before the next round.
 - If a player's archive is no longer public (closed accounts), their earlier games in the same tournament still give their rating from round 2 onward.
 
-**What the leak would have been worth.** <!-- LEAK -->
+**What the leak would have been worth.** The same logistic regression, trained and scored on the post-game ratings, reaches a test log loss of **0.732**, against **0.762** for the honest version. A post-game rating moves only about 6 points per game, yet that is worth 0.030 in log loss. The honest model's entire gain over the Elo baseline is 0.022. Accuracy hardly moves (0.697 against 0.696), which is one reason to judge on log loss: accuracy would have hidden both the leak and the real gain.
 
 **Checks** (`tests/test_ratings.py`, `tests/test_data_audit.py`, and the audit section of `reports/results.md`):
 
@@ -19,7 +19,7 @@ The obvious feature for this task is the two players' ratings, and every game in
 - When a player plays consecutive rounds, the pre-game rating in round *r*+1 equals the post-game rating in round *r*.
 - The reported rating minus our pre-game rating moves with the result in essentially every decisive game.
 
-**Cost.** One archive per player per month, about 1,500 requests and roughly a gigabyte, cached gzipped. That is the expensive part of the pipeline, and I think it is worth it.
+**Cost.** One archive per player per month: 1,669 requests in all, about 300 MB once cached gzipped. That is the expensive part of the pipeline, and I think it is worth it.
 
 ## 2. Data
 
@@ -74,4 +74,49 @@ Validation is used for one decision only: the L2 strength C of each logistic mod
 
 I did not try gradient boosting or larger models. With five weak features and about 8,000 training games, the brief's "simple, well-reasoned" request and the risk of overfitting both point the same way.
 
-<!-- QUALITY -->
+## 6. Honest view of model quality
+
+Test tournament 2026-03-10: 2,013 games, scored once. The full tables are in `reports/results.md`.
+
+| Model | Log loss | Brier score | Accuracy |
+|---|---|---|---|
+| Class prior (accuracy: always predict "White wins") | 0.907 | 0.566 | 0.474 |
+| Elo expectation + draw rate | 0.784 | 0.449 | 0.695 |
+| Logistic, `rating_diff` only | 0.763 | 0.444 | 0.696 |
+| **Logistic, all features** | **0.762** | **0.444** | **0.696** |
+| *Leaky: post-game ratings (not a model)* | *0.732* | *0.422* | *0.697* |
+
+What I take from it:
+
+- **The pre-game rating difference carries almost all of the signal.** The Elo formula alone gets most of the way from the class prior (0.907 → 0.784).
+- **The logistic model beats Elo by 0.022 in log loss** (paired bootstrap 95% interval 0.009–0.035).
+  - Nearly all of that comes from **refitting the rating curve**, not from the extra features.
+  - Elo is overconfident here. When it gives White a 5% chance, White wins about 14% of the time (`reports/calibration.png`).
+  - The fitted curve values a tenfold change in odds at about **536 rating points, against Elo's 400**. Among titled players in blitz, a rating gap is worth roughly a quarter less than the formula says.
+  - Chess.com rates with Glicko, whose rating-deviation term also flattens the curve, so the direction is plausible.
+- **The extra features add nothing measurable:** +0.001 log loss over `rating_diff` alone, with an interval of −0.002 to +0.004.
+  - I kept them because they are cheap, pre-game and interpretable, and the regularisation chosen on validation keeps them small.
+  - With a different validation result I would drop them.
+- **Draws are essentially unpredictable** from this information. The base rate is 7.5–8.7%. In 98% of games the model's draw probability is between 3% and 14%, so a draw is never the most likely outcome.
+  - In training, stronger games drew more often (`rating_mean` has the largest draw coefficient).
+  - On the test tournament the observed draw rate was flat across rating quartiles (6.6–8.2%). That effect did not carry over.
+- **Calibration is good for the logistic model** (per-class ECE of 0.016–0.027) and worse for Elo (up to 0.060). If these probabilities were shown to users, for example as a pre-game win-probability bar, calibration would matter more than accuracy.
+- **Tournament-to-tournament variation is larger than the differences between models.** The same models scored 0.02–0.06 worse in log loss on the validation tournament (03-03) than on the test tournament (03-10). One test tournament is a small sample.
+
+**Limitations:**
+
+- The bootstrap resamples games independently, but each player appears in up to 11 games, so the intervals are somewhat too narrow.
+- 81 of 9,827 games (0.8%), mostly in round 1, are excluded because a player had no visible blitz game in the previous two months, or because their archive has gone. This may under-represent closed accounts, some of which may have been closed for fair-play reasons.
+- One time control and one event type, over five weeks.
+
+## 7. What I would do next with more time
+
+1. **Rolling-origin evaluation over many more Titled Tuesdays:** train on everything before week *t* and test on week *t*, for every week of 2026. Use a bootstrap clustered by player. That turns "one test tournament" into a distribution and gives honest intervals.
+2. **Rating uncertainty, point in time.** Game records carry no Glicko rating deviation, but the archives allow proxies: days since the player's last blitz game, and games in the previous 30 days. These should tell the model when a rating is stale.
+3. **Player-level tendencies, point in time.** A shrunk draw rate and recent form from each player's archive before the game. This is the most plausible route to predicting draws.
+4. **A structured draw model** (Davidson or ordered logit), which builds in W > D > L with fewer parameters than a multinomial model.
+5. **Production details.**
+   - Fetch archives incrementally: only months not yet cached, with ETag/Last-Modified.
+   - Cache the "rating as of time t" lookup.
+   - Monitor calibration week by week.
+
