@@ -29,7 +29,7 @@ The design review and the start of the full-year download ran at the same time, 
 
 ## How AI was used
 
-AI agents did the building, and I directed them (see "How this was built" in the [README](../README.md)).
+AI agents did the building, and I directed them (see "How I worked with AI" in the [README](../README.md)).
 
 - **The build.** Claude Code (Claude Opus 5.5) built the pipeline:
   - it probed the API;

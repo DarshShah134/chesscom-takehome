@@ -43,21 +43,33 @@ The details:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): decisions, trade-offs, an honest view of model quality, and what's next;
 - [`reports/results.md`](reports/results.md): the full generated results, including calibration, a breakdown by round and the bootstrap.
 
-## How this was built
+## How I worked with AI
 
-I built this with AI coding agents (Claude Code), which the assignment allows, and I directed the work. The agents wrote the code and these documents.
+AI agents (Claude Code) wrote the code and these documents. The assignment allows that, and every transcript is in [`docs/transcripts/`](docs/transcripts/README.md). My part was:
 
-The calls I made:
+- setting up how the agents work;
+- making the calls;
+- not accepting the first answer, twice.
 
-- **The track:** Option A.
-- **A design review by a stronger model.** After the first version, I asked for the modelling decisions to go to Claude Fable, the model meant for hard design problems, and I approved its changes.
-  - It found that the Elo baseline was handicapped. That had made the regression look better than it was.
-  - Fixing it changed the headline (commit d3ae907).
-- **A full-year test before submitting.** The rolling evaluation was listed as future work. I had it run over every 2026 Titled Tuesday before submitting.
-  - It confirmed the rating-scale finding.
-  - It found the regression's small, consistent gain, which the single test week had missed (point 5 above).
+**The setup.** I run agents through my own setup. Every agent follows its rules:
 
-The work went spec and failing tests first, with two read-only reviews by separate agents. [`docs/TIME.md`](docs/TIME.md) has my own time and the agents' logged time. [`docs/transcripts/`](docs/transcripts/README.md) has every agent transcript.
+- spec and failing tests before code, with leakage tests as acceptance checks;
+- each change reviewed read-only by a separate agent;
+- the strongest model kept for design decisions;
+- nothing external, such as pushing or publishing, without my approval;
+- time logged from timestamps, never estimated afterwards ([`docs/TIME.md`](docs/TIME.md)).
+
+**Where the agents were wrong, and what caught it:**
+
+1. **The first version overstated the model.** It reported that the regression beat Elo by 0.022 in log loss.
+   - I asked for the modelling decisions to be reviewed by a stronger model (Claude Fable).
+   - It found the Elo baseline handicapped: a fixed draw share floored the underdog's chances, which inflated the gain.
+   - Against a fair Elo with its scale refitted, the regression's edge on the test week disappeared (commit d3ae907).
+2. **The revised headline then said the regression adds nothing.** The agents had listed a multi-week evaluation as future work.
+   - I had it run over every 2026 Titled Tuesday before submitting.
+   - Over 45 weeks the regression does add a small, consistent gain: 0.003, positive in 42 of 45 weeks. The single test week was one of the three where it didn't.
+
+Both times, the first answer looked finished. Neither would have survived a second look.
 
 ## Run it
 
