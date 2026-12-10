@@ -45,7 +45,7 @@ The details:
 
 ## How I worked with AI
 
-Claude Code built the original pipeline. Codex subsequently tested and corrected its rating-history coverage at my request. The assignment allows that, and the original build and review transcripts are in [`docs/transcripts/`](docs/transcripts/README.md). My part was setting up how the agents work and making the calls. Two of those calls changed the result.
+Claude Code built the original pipeline. The original build and review transcripts are in [`docs/transcripts/`](docs/transcripts/README.md). My part was setting up how the agents work and making the calls. Two of those calls changed the result.
 
 **The setup.** I run agents through my own setup. Every agent follows its rules:
 
@@ -64,6 +64,8 @@ Claude Code built the original pipeline. Codex subsequently tested and corrected
 2. **A full-year test before submitting.** The build agent proposed a walk-forward test over every 2026 Titled Tuesday. I chose to run it before submitting rather than leave it as future work, and it ran alongside the design review.
    - The review's single-week headline said the regression adds nothing over the refitted Elo.
    - Over 45 weeks it does add a small, consistent gain: 0.003, positive in 42 of 45 weeks. The test week was one of the three where it didn't.
+
+For the rating fix, I specified a regression test for adding an unrelated game, proposed a 60-day lookback, and asked for both datasets to be rebuilt. The rebuilt datasets agree on all 19,654 player ratings in the games they share.
 
 ## My take
 

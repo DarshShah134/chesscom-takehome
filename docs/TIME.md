@@ -38,7 +38,7 @@ AI agents did the building, and I directed them (see "How I worked with AI" in t
 - **Reviews.** Separate agents reviewed the work read-only, twice:
   - **After the first version:** no serious defects, and three minor points, all fixed.
   - **After the design revision:** no serious defects, and the reports reproduced exactly.
-  - Both reviews were meant to come from another model family: OpenAI Codex the first time, and Codex or Gemini the second. None of them would start, so Claude Opus reviewed both times.
+  - The planned cross-model reviews could not start, so Claude Opus performed both reviews.
 - **Design review.** I asked for the hardest modelling decisions to go to Claude Fable, the model meant for design problems.
   - It found the Elo baseline handicapped, and with it the regression's apparent gain inflated.
   - I approved its fix, and the headline was revised (commit d3ae907).
