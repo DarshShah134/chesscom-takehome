@@ -129,6 +129,11 @@ What I take from it:
   - 1 has an archive that is no longer public.
   - So the excluded games under-represent players with no recent blitz games. Closed accounts are barely affected.
 - The Elo baselines were revised after the test tournament was first scored (section 5).
+- **Known issue (found in review, not yet fixed): a game's pre-game rating can depend on which other games are in the build.**
+  - The lookup sees every archive month fetched for that player, not a fixed window. So a rating can come from further back than the stated 30–54-day lookback, when another game of the same player caused an older month to be fetched.
+  - The five-tournament and full-year builds share 9,827 games, and they disagree on 28 of those 19,654 player-games: 14 are rated in only one build, and 14 have different ratings.
+  - The fix is a fixed window applied inside the lookup, such as the 60 days before the game starts.
+  - The "rating anomaly" figures in the README's "My take" come from the local archive cache, so they inherit this issue.
 - One time control and one event type. The main analysis covers five weeks, and section 7 covers all of 2026.
 
 ## 7. Walk-forward over every 2026 Titled Tuesday

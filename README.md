@@ -45,11 +45,7 @@ The details:
 
 ## How I worked with AI
 
-AI agents (Claude Code) wrote the code and these documents. The assignment allows that, and every transcript is in [`docs/transcripts/`](docs/transcripts/README.md). My part was:
-
-- setting up how the agents work;
-- making the calls;
-- not accepting the first answer, twice.
+AI agents (Claude Code) wrote the code and these documents. The assignment allows that, and every transcript is in [`docs/transcripts/`](docs/transcripts/README.md). My part was setting up how the agents work and making the calls. Two of those calls changed the result.
 
 **The setup.** I run agents through my own setup. Every agent follows its rules:
 
@@ -59,21 +55,19 @@ AI agents (Claude Code) wrote the code and these documents. The assignment allow
 - nothing external, such as pushing or publishing, without my approval;
 - time logged from timestamps, never estimated afterwards ([`docs/TIME.md`](docs/TIME.md)).
 
-**Where the agents were wrong, and what caught it:**
+**Two decisions that changed the result** (they ran at the same time on 2026-12-09):
 
-1. **The first version overstated the model.** It reported that the regression beat Elo by 0.022 in log loss.
+1. **A design review by a stronger model.** The first version reported that the regression beat Elo by 0.022 in log loss.
    - I asked for the modelling decisions to be reviewed by a stronger model (Claude Fable).
    - It found the Elo baseline handicapped: a fixed draw share floored the underdog's chances, which inflated the gain.
    - Against a fair Elo with its scale refitted, the regression's edge on the test week disappeared (commit d3ae907).
-2. **The revised headline then said the regression adds nothing.** The agents had listed a multi-week evaluation as future work.
-   - I had it run over every 2026 Titled Tuesday before submitting.
-   - Over 45 weeks the regression does add a small, consistent gain: 0.003, positive in 42 of 45 weeks. The single test week was one of the three where it didn't.
-
-Both times, the first answer looked finished. Neither would have survived a second look.
+2. **A full-year test before submitting.** The build agent proposed a walk-forward test over every 2026 Titled Tuesday. I chose to run it before submitting rather than leave it as future work, and it ran alongside the design review.
+   - The review's single-week headline said the regression adds nothing over the refitted Elo.
+   - Over 45 weeks it does add a small, consistent gain: 0.003, positive in 42 of 45 weeks. The test week was one of the three where it didn't.
 
 ## My take
 
-My answers to four questions about the results, written after the analysis. Figures that are not in `reports/` come from [`scripts/my_take_figures.py`](scripts/my_take_figures.py). In that script, a "rating anomaly" is a post-game rating that moved against the result, measured from the reconstructed pre-game rating.
+My answers to four questions about the results. I wrote them on 2026-12-10, after the analysis, and the agent committed them. It checked every figure against the data and corrected two before they went in. Figures that are not in `reports/` come from [`scripts/my_take_figures.py`](scripts/my_take_figures.py). In that script, a "rating anomaly" is a post-game rating that moved against the result, measured from the reconstructed pre-game rating.
 
 **If Chess.com showed these win/draw/loss probabilities to players before a game, what would I worry about or change first?**
 
