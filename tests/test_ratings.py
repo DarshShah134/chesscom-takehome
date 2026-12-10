@@ -70,3 +70,21 @@ def test_missing_start_time_gives_no_rating():
     out = pregame_ratings(_history(), q)
     assert math.isnan(out.iloc[0])
     assert out.iloc[1] == 2500
+
+
+def test_sixty_day_boundary_also_applies_when_skipping_the_target():
+    history = _history()
+    # Alice's g5 ends at the query time. Skipping g5 must recheck the age of g1.
+    limit = 60 * 24 * 60 * 60
+    start = 100 + limit
+    history = history[history.url.isin(["g1", "g5"])].copy()
+    history.loc[history.url == "g5", "end_time"] = start
+    queries = pd.DataFrame({"player": ["alice"] * 4, "start_time": [start, start + 1] * 2,
+                            "url": ["g5", "g5", "other", "other"]})
+    result = pregame_ratings(history, queries)
+    assert result.iloc[0] == 2500
+    assert math.isnan(result.iloc[1])
+    assert result.iloc[2:].tolist() == [2490, 2490]
+    direct = pregame_ratings(history[history.url == "g1"], queries)
+    assert direct.iloc[0] == 2500
+    assert math.isnan(direct.iloc[1])

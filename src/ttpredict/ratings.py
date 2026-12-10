@@ -1,50 +1,45 @@
-"""Point-in-time ratings.
-
-The Chess.com API reports each player's rating *after* a game. A player's rating going into game g
-is therefore the rating reported for their previous rated, standard blitz game: the latest one that
-ended at or before g started.
-"""
+"""Point-in-time ratings from completed, rated, standard blitz games."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
+LOOKBACK_DAYS = 60
+LOOKBACK_SECONDS = LOOKBACK_DAYS * 24 * 60 * 60
+
+
+def pregame_matches(history: pd.DataFrame, queries: pd.DataFrame) -> pd.DataFrame:
+    """Latest other game ending in [start - 60 days, start], per player.
+
+    Return its post-game rating and end time on the query index. A missing start
+    or no qualifying game leaves both fields missing. URL breaks same-second ties.
+    """
+    out = pd.DataFrame(np.nan, index=queries.index, columns=["rating", "end_time"])
+    q = queries.loc[queries.start_time.notna(), ["player", "url", "start_time"]].copy()
+    eligible = history.time_class.eq("blitz") & history.rated.eq(True) & history.rules.eq("chess")
+    h = history.loc[eligible, ["player", "url", "end_time", "rating"]].copy()
+    if q.empty or h.empty:
+        return out
+    q["start_time"] = q.start_time.astype("int64")
+    h["end_time"] = h.end_time.astype("int64")
+    h = h.sort_values(["end_time", "url"], kind="stable").drop_duplicates(["player", "url"])
+    # A zero-duration game can match itself. Keep its predecessor and apply the
+    # same cutoff to that predecessor after excluding the target.
+    h[["previous_rating", "previous_end"]] = h.groupby("player")[["rating", "end_time"]].shift()
+    q = q.sort_values("start_time", kind="stable")
+    m = pd.merge_asof(q, h.rename(columns={"url": "source_url"}), by="player",
+                      left_on="start_time", right_on="end_time", direction="backward",
+                      tolerance=LOOKBACK_SECONDS)
+    target = m.url == m.source_url
+    end = m.end_time.where(~target, m.previous_end)
+    rating = m.rating.where(~target, m.previous_rating)
+    valid = end >= m.start_time - LOOKBACK_SECONDS
+    out.loc[q.index, "rating"] = rating.where(valid).to_numpy()
+    out.loc[q.index, "end_time"] = end.where(valid).to_numpy()
+    return out
+
 
 def pregame_ratings(history: pd.DataFrame, queries: pd.DataFrame) -> pd.Series:
-    """Rating of `queries.player` going into the game `queries.url` that started at `queries.start_time`.
-
-    history: one row per (player, game) with columns player, end_time, rating (post-game),
-             time_class, rated, rules, url.
-    Returns a float Series on queries.index; NaN where the player has no earlier qualifying game,
-    or where the start time is unknown.
-    """
-    out = pd.Series(np.nan, index=queries.index, dtype=float)
-    known = queries["start_time"].notna()
-    if not known.any():
-        return out
-    queries = queries[known]
-    ok = (history["time_class"] == "blitz") & history["rated"].astype(bool) & (history["rules"] == "chess")
-    h = history.loc[ok, ["player", "end_time", "rating", "url"]].copy()
-    h["end_time"] = h["end_time"].astype("int64")
-    h = h.sort_values(["player", "end_time"], kind="stable").drop_duplicates(["player", "url"], keep="first")
-    # Guard: if the as-of match is the target game itself (only possible if a start time were later
-    # than the game's own end), use the game before it.
-    h["prev_rating"] = h.groupby("player")["rating"].shift(1)
-    h = h.rename(columns={"url": "matched_url"}).sort_values("end_time", kind="stable")
-
-    q = pd.DataFrame(
-        {
-            "player": queries["player"].to_numpy(),
-            "start_time": queries["start_time"].astype("int64").to_numpy(),
-            "url": queries["url"].to_numpy(),
-            "_pos": np.arange(len(queries)),
-        }
-    ).sort_values("start_time", kind="stable")
-
-    m = pd.merge_asof(q, h, left_on="start_time", right_on="end_time", by="player", direction="backward")
-    value = np.where(m["matched_url"].to_numpy() == m["url"].to_numpy(), m["prev_rating"], m["rating"])
-    found = np.full(len(queries), np.nan)
-    found[m["_pos"].to_numpy()] = value.astype(float)
-    out.loc[queries.index] = found
-    return out
+    """Rating only, on the original query index."""
+    return pregame_matches(history, queries)["rating"].rename(None)

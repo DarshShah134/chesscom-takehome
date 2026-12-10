@@ -49,3 +49,19 @@ def test_pre_rating_differs_from_post_rating(games):
 def test_no_game_in_two_tournaments(games):
     assert games["url"].is_unique
     assert set(np.unique(games["outcome"])) <= {"W", "D", "L"}
+
+
+def test_overlapping_builds_agree_on_rating_and_source_time(games):
+    rolling_path = GAMES.with_name("games_2026.csv.gz")
+    if not rolling_path.exists():
+        pytest.skip("requires the rolling snapshot")
+    year = pd.read_csv(rolling_path).set_index("url")
+    main = games.set_index("url")
+    assert main.index.is_unique and year.index.is_unique
+    for side in ("white", "black"):
+        columns = [f"{side}_pre", f"{side}_pre_end_time"]
+        pd.testing.assert_frame_equal(main[columns], year.loc[main.index, columns], check_dtype=False)
+        rating, end = (year[column] for column in columns)
+        assert rating.notna().equals(end.notna())
+        age = (year.start_time - end).dropna()
+        assert age.between(0, 60 * 24 * 60 * 60).all()

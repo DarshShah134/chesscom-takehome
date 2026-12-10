@@ -6,7 +6,6 @@ Writes reports/results.md, reports/metrics.json and reports/calibration.png.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 
 import matplotlib
 
@@ -20,6 +19,7 @@ from .evaluate import paired_bootstrap, per_game_log_loss, reliability, summariz
 from .features import FEATURES, build_features  # noqa: E402
 from .labels import CLASSES  # noqa: E402
 from .models import ClassPrior, EloBaseline, EloFittedScale, Logistic  # noqa: E402
+from .ratings import LOOKBACK_DAYS  # noqa: E402
 from .split import check_temporal, split_by_tournament  # noqa: E402
 
 C_GRID = [0.001, 0.01, 0.1, 1.0, 10.0]
@@ -74,16 +74,6 @@ def audit(games: pd.DataFrame) -> dict:
         "archive_copies_found": int(long.archive_found.sum()),
         "archive_copies_equal_to_feed": int((long.archive_found & long.archive_equal).sum()),
     }
-
-
-def lookback_days(games: pd.DataFrame) -> tuple[int, int]:
-    """Shortest and longest rating lookback: from the 1st of the month before a tournament to its start."""
-    days = []
-    for ts in games["tournament_start"].unique():
-        d = datetime.fromtimestamp(int(ts), tz=timezone.utc).date()
-        first_of_previous = d.replace(year=d.year - 1, month=12, day=1) if d.month == 1 else d.replace(month=d.month - 1, day=1)
-        days.append((d - first_of_previous).days)
-    return min(days), max(days)
 
 
 def fit_eval(models: dict, Xtr, ytr, Xte, yte) -> tuple[pd.DataFrame, dict]:
@@ -203,7 +193,6 @@ def run() -> dict:
     coefs.index.name = "class (coef. per 1 sd)"
 
     aud = audit(games)
-    look_lo, look_hi = lookback_days(games)
 
     # ---- Calibration plot ---------------------------------------------------------------------------
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -234,9 +223,9 @@ def run() -> dict:
         "## Data",
         md_table(summary, "{:.3f}"),
         "",
-        f"{excluded} of {len(games)} games are excluded because a player has no pre-game rating: no earlier rated blitz game "
-        f"in the tournament's calendar month or the one before (a lookback of {look_lo} to {look_hi} days, depending on the date), "
-        "or an archive that is no longer public.",
+        f"{excluded} of {len(games)} games are excluded because at least one player has no visible rated, standard "
+        f"blitz game ending in the {LOOKBACK_DAYS} days up to game start. Sources are the player's monthly archives "
+        "and completed games in the same tournament.",
         "",
         "## Leakage audit (real data)",
         f"- The API's `rating` on a game is the rating **after** it. In {aud['decisive_player_games']} decisive player-games with a "

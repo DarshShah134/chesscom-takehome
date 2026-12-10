@@ -15,7 +15,7 @@ Given only what is known when a Titled Tuesday game starts, what are the probabi
 The `rating` fields on a game, and the `WhiteElo`/`BlackElo` PGN tags, hold each player's rating **after** that game.
 Evidence: take each player who played rounds 1 and 2 of 2026-02-10. Their change from the round-1 rating to the round-2 rating had the sign of their **round-2** result in 355 of 355 cases where that game was decisive. It was unrelated to the round-1 result (186 up, 178 down after a round-1 win or loss). Using these fields as features leaks the label.
 
-**Pre-game rating rule.** A player's pre-game rating for game *g* is their rating after their most recent rated, standard-rules blitz game that ended at or before *g*'s start time. That game comes from the player's monthly archive (the previous month's archive if needed). If no such game exists, the rating is missing and the game is excluded from modelling, with the count reported.
+**Pre-game rating rule (updated after the coverage review).** For each player, use the post-game rating from their most recent other rated, standard-rules blitz game ending between 60 days before the target starts and the start itself, inclusive. Search the player's public monthly archives and the target tournament's own completed games. A missing start or no qualifying observation gives a missing rating. Each snapshot records the matched game's end time alongside its rating.
 
 ## Features (all known at game start)
 | Feature | Definition |
@@ -52,7 +52,9 @@ Every test game starts after every training game ends.
 2. Pre-game rating:
    - uses only earlier-ending rated blitz games;
    - ignores other time classes, unrated games and the game itself;
-   - returns missing when there is no history or no start time;
+   - includes a game ending exactly 60 days before the start and excludes one a second older;
+   - returns missing when there is no qualifying history or no start time;
+   - preserves a game’s rating and matched timestamp when unrelated tournaments are added;
    - does not change when the ratings of the game itself or any later game change. This last check was added after the independent review.
 3. Leakage invariance: changing the outcomes and post-game ratings of round *r* and every later round leaves the features of rounds ≤ *r* unchanged.
 4. Feature list: contains no post-game or outcome-derived column.

@@ -3,40 +3,40 @@
     {
       "split": "train",
       "games": 5795,
-      "used": 5759,
-      "white win": 0.48949470394165656,
-      "draw": 0.07692307692307693,
-      "black win": 0.43358221913526657,
+      "used": 5768,
+      "white win": 0.4895977808599168,
+      "draw": 0.07680305131761442,
+      "black win": 0.43359916782246877,
       "tournaments": "february-10-2026, february-17-2026, february-24-2026"
     },
     {
       "split": "val",
       "games": 1994,
-      "used": 1974,
-      "white win": 0.4756838905775076,
-      "draw": 0.08662613981762918,
-      "black win": 0.4376899696048632,
+      "used": 1981,
+      "white win": 0.47602221100454317,
+      "draw": 0.08682483594144372,
+      "black win": 0.43715295305401314,
       "tournaments": "march-03-2026"
     },
     {
       "split": "test",
       "games": 2038,
-      "used": 2013,
-      "white win": 0.47391952309985097,
-      "draw": 0.07451564828614009,
-      "black win": 0.45156482861400893,
+      "used": 2024,
+      "white win": 0.47282608695652173,
+      "draw": 0.0741106719367589,
+      "black win": 0.45306324110671936,
       "tournaments": "march-10-2026"
     }
   ],
-  "excluded_games": 81,
+  "excluded_games": 54,
   "audit": {
-    "decisive_player_games": 18032,
-    "moved_with_result": 17869,
+    "decisive_player_games": 18059,
+    "moved_with_result": 17896,
     "did_not_move": 154,
     "moved_against_result": 9,
     "moved_against_result_in_round_1": 7,
     "largest_move_against_result": 359.0,
-    "mean_abs_post_minus_pre": 5.859982625581276,
+    "mean_abs_post_minus_pre": 5.858702862683064,
     "archive_copies_found": 19643,
     "archive_copies_equal_to_feed": 19643
   },
@@ -47,122 +47,122 @@
   "elo_fit": {
     "Elo (scale 400)": {
       "scale": 400.0,
-      "draw_rate_at_equal_ratings": 0.12438699526084238
+      "draw_rate_at_equal_ratings": 0.12442683472382397
     },
     "Elo (fitted scale)": {
-      "scale": 569.0,
-      "draw_rate_at_equal_ratings": 0.10220930275331244
+      "scale": 568.0,
+      "draw_rate_at_equal_ratings": 0.1022896692724745
     }
   },
   "validation_baselines": {
     "class prior": {
-      "log_loss": 0.9277775542363612,
-      "brier": 0.5749500002618717,
-      "accuracy": 0.4756838905775076
+      "log_loss": 0.9280983831142221,
+      "brier": 0.57505895978366,
+      "accuracy": 0.47602221100454317
     },
     "Elo (scale 400)": {
-      "log_loss": 0.8386968115960485,
-      "brier": 0.491446005113468,
-      "accuracy": 0.6616008105369807
+      "log_loss": 0.8386668988316056,
+      "brier": 0.4913374751886614,
+      "accuracy": 0.6617869762746088
     },
     "Elo (fitted scale)": {
-      "log_loss": 0.8154114836050644,
-      "brier": 0.47891206932360025,
-      "accuracy": 0.6616008105369807
+      "log_loss": 0.8154273153317919,
+      "brier": 0.4788061583332798,
+      "accuracy": 0.6617869762746088
     }
   },
   "validation_grid": {
-    "logistic: rating_diff only | C=0.001": 0.8227315453999657,
-    "logistic: rating_diff only | C=0.01": 0.8137369049343488,
-    "logistic: rating_diff only | C=0.1": 0.814421024399753,
-    "logistic: rating_diff only | C=1.0": 0.8145347445182458,
-    "logistic: rating_diff only | C=10.0": 0.8145466454406787,
-    "logistic: all features | C=0.001": 0.8218297452826814,
-    "logistic: all features | C=0.01": 0.8131706338435692,
-    "logistic: all features | C=0.1": 0.8144093278879814,
-    "logistic: all features | C=1.0": 0.8146199008708896,
-    "logistic: all features | C=10.0": 0.8146421889667134
+    "logistic: rating_diff only | C=0.001": 0.8226334878988554,
+    "logistic: rating_diff only | C=0.01": 0.8136402282165683,
+    "logistic: rating_diff only | C=0.1": 0.8143320659230798,
+    "logistic: rating_diff only | C=1.0": 0.8144467630850766,
+    "logistic: rating_diff only | C=10.0": 0.8144587647874729,
+    "logistic: all features | C=0.001": 0.8217738325125781,
+    "logistic: all features | C=0.01": 0.8131265524867664,
+    "logistic: all features | C=0.1": 0.8143671722096254,
+    "logistic: all features | C=1.0": 0.8145784110076195,
+    "logistic: all features | C=10.0": 0.8146007819994688
   },
   "test": {
     "class prior": {
-      "log_loss": 0.9070225231193055,
-      "brier": 0.5663927224679988,
-      "accuracy": 0.47391952309985097,
-      "ece_W": 0.042162771161124,
-      "ece_D": 0.025950422216796047,
-      "ece_L": 0.03533144736376367
+      "log_loss": 0.9064633652111013,
+      "brier": 0.5662256377922218,
+      "accuracy": 0.47282608695652173,
+      "ece_W": 0.03922697917925916,
+      "ece_D": 0.025801493192797537,
+      "ece_L": 0.033126867829943105
     },
     "Elo (scale 400)": {
-      "log_loss": 0.7714365991316224,
-      "brier": 0.4482959519881416,
-      "accuracy": 0.6949826130153999,
-      "ece_W": 0.05956538378467159,
-      "ece_D": 0.014465606614495502,
-      "ece_L": 0.05397832809603296
+      "log_loss": 0.7704076966030406,
+      "brier": 0.44760310436822104,
+      "accuracy": 0.6956521739130435,
+      "ece_W": 0.059639446744169586,
+      "ece_D": 0.015324355714163273,
+      "ece_L": 0.053640319195686445
     },
     "Elo (fitted scale)": {
-      "log_loss": 0.7603211621293977,
-      "brier": 0.4423640094512025,
-      "accuracy": 0.6949826130153999,
-      "ece_W": 0.01693961869869702,
-      "ece_D": 0.016793323421342675,
-      "ece_L": 0.01759855724448001
+      "log_loss": 0.759142078613829,
+      "brier": 0.4416387202430437,
+      "accuracy": 0.6956521739130435,
+      "ece_W": 0.01682316306316054,
+      "ece_D": 0.016661903235377445,
+      "ece_L": 0.018118440779751353
     },
     "logistic: rating_diff only": {
-      "log_loss": 0.7629253460684783,
-      "brier": 0.44354512661400786,
-      "accuracy": 0.6954793840039741,
-      "ece_W": 0.02485771022315722,
-      "ece_D": 0.014581603018997105,
-      "ece_L": 0.02541025114360902
+      "log_loss": 0.7619463914131518,
+      "brier": 0.44292205051579375,
+      "accuracy": 0.6961462450592886,
+      "ece_W": 0.02453130730618558,
+      "ece_D": 0.01406065415922622,
+      "ece_L": 0.027090720176509778
     },
     "logistic: all features": {
-      "log_loss": 0.761988418436668,
-      "brier": 0.44365776160968107,
-      "accuracy": 0.6959761549925484,
-      "ece_W": 0.025599276275078655,
-      "ece_D": 0.016337792792077564,
-      "ece_L": 0.026967499394407603
+      "log_loss": 0.760945922731528,
+      "brier": 0.4430083868832566,
+      "accuracy": 0.6971343873517787,
+      "ece_W": 0.025578524856842446,
+      "ece_D": 0.01485020844081254,
+      "ece_L": 0.02773989551806435
     },
     "LEAKY: all features on post-game ratings": {
-      "log_loss": 0.7317877056120328,
-      "brier": 0.4219708137907849,
-      "accuracy": 0.696969696969697,
-      "ece_W": 0.07695325255327706,
-      "ece_D": 0.017227906202816338,
-      "ece_L": 0.07018991632146006
+      "log_loss": 0.7307927015015218,
+      "brier": 0.4213719990236424,
+      "accuracy": 0.6976284584980237,
+      "ece_W": 0.07634808038210433,
+      "ece_D": 0.016522796953819505,
+      "ece_L": 0.06906288048254774
     }
   },
   "bootstrap": {
     "Elo (scale 400) vs class prior": {
-      "mean": 0.13558592398768318,
-      "lo": 0.10592883756453772,
-      "hi": 0.16375692716402346,
+      "mean": 0.1360556686080605,
+      "lo": 0.10714183459746336,
+      "hi": 0.16473040565750774,
       "share_positive": 1.0
     },
     "Elo (fitted scale) vs Elo (scale 400)": {
-      "mean": 0.011115437002224818,
-      "lo": 0.0026825452106905624,
-      "hi": 0.0198401411745708,
-      "share_positive": 0.99525
+      "mean": 0.011265617989211803,
+      "lo": 0.002722097770080591,
+      "hi": 0.01988602033673133,
+      "share_positive": 0.995
     },
     "logistic (all) vs Elo (scale 400)": {
-      "mean": 0.009448180694954324,
-      "lo": -0.0003970557681411705,
-      "hi": 0.01975199394401649,
-      "share_positive": 0.9685
+      "mean": 0.00946177387151279,
+      "lo": -0.0007086254381574815,
+      "hi": 0.019530014699416204,
+      "share_positive": 0.96875
     },
     "logistic (all) vs Elo (fitted scale)": {
-      "mean": -0.001667256307270496,
-      "lo": -0.005270889310770331,
-      "hi": 0.0019478801338691145,
-      "share_positive": 0.1885
+      "mean": -0.001803844117699012,
+      "lo": -0.0052814377484554625,
+      "hi": 0.0017976244850880728,
+      "share_positive": 0.16
     },
     "logistic (all) vs logistic (rating_diff)": {
-      "mean": 0.0009369276318102474,
-      "lo": -0.0016044142227666554,
-      "hi": 0.003564280809765821,
-      "share_positive": 0.761
+      "mean": 0.001000468681623889,
+      "lo": -0.0015024791283790265,
+      "hi": 0.003622819083618903,
+      "share_positive": 0.7635
     }
   }
 }

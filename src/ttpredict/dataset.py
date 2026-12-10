@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import pandas as pd
-
 from concurrent.futures import ThreadPoolExecutor
 
+import pandas as pd
+
 from .api import Client
-from .collect import fetch_archives, month_of, prev_month, tournament_games
-from .ratings import pregame_ratings
+from .collect import fetch_archives, tournament_games
+from .ratings import LOOKBACK_SECONDS, pregame_matches
 
 
 def _queries(games: pd.DataFrame) -> pd.DataFrame:
@@ -17,7 +17,10 @@ def _queries(games: pd.DataFrame) -> pd.DataFrame:
     for side in ("white", "black"):
         parts.append(
             pd.DataFrame(
-                {"game": games.index, "side": side, "player": games[side], "start_time": games["start_time"], "url": games["url"]}
+                {
+                    "game": games.index, "side": side, "player": games[side], "url": games["url"],
+                    "tournament": games["tournament"], "start_time": games["start_time"], "end_time": games["end_time"],
+                }
             )
         )
     return pd.concat(parts, ignore_index=True)
@@ -43,6 +46,45 @@ def _feed_history(games: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
+def _lookup_ratings(client, games, q, workers, log):
+    # The event being predicted is always available. A different event's feed
+    # must never affect this lookup, even for a player with a private archive.
+    matches = pd.concat([
+        pregame_matches(_feed_history(games.loc[queries["game"].unique()]), queries)
+        for _, queries in q.groupby("tournament")
+    ]).reindex(q.index)
+    post_archive = pd.Series(float("nan"), index=q.index)
+
+    cutoff = q.start_time - LOOKBACK_SECONDS
+    first = int(pd.concat([cutoff.dropna(), q.end_time]).min())
+    last = int(pd.concat([q.start_time.dropna(), q.end_time]).max())
+    months = pd.period_range(pd.Timestamp(first, unit="s"), pd.Timestamp(last, unit="s"), freq="M")
+    for month in reversed(months):
+        begin = int(month.start_time.tz_localize("UTC").timestamp())
+        after = int((month + 1).start_time.tz_localize("UTC").timestamp())
+        # Search newest month first. Skip older archives only when an observed
+        # game already dominates every possible match from that month.
+        overlaps = (q.start_time >= begin) & (cutoff < after)
+        needed = overlaps & (matches.end_time.isna() | (matches.end_time < after))
+        audit = (q.end_time >= begin) & (q.end_time < after)
+        players = q.loc[needed | audit, "player"].unique()
+        if not len(players):
+            continue
+        keys = [(p, month.year, month.month) for p in players]
+        log(f"{month}: checking {len(keys)} player archives")
+        hist = fetch_archives(client, keys, workers=workers)
+        candidate = pregame_matches(hist, q.loc[needed])
+        current = matches.loc[candidate.index, "end_time"]
+        use = candidate.end_time.notna() & (current.isna() | (candidate.end_time >= current))
+        matches.loc[use.index[use]] = candidate.loc[use]
+
+        # Independently verify post-game ratings against the archive copy.
+        archive = hist.drop_duplicates(["player", "url"]).set_index(["player", "url"])["rating"]
+        ids = pd.MultiIndex.from_frame(q.loc[audit, ["player", "url"]])
+        post_archive.loc[audit] = archive.reindex(ids).to_numpy(dtype=float)
+    return matches, post_archive
+
+
 def build_games(client: Client, tournament_ids: list[str], workers: int = 1, log=print) -> pd.DataFrame:
     with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
         parts = list(ex.map(lambda tid: tournament_games(client, tid), tournament_ids))
@@ -60,32 +102,12 @@ def build_games(client: Client, tournament_ids: list[str], workers: int = 1, log
     games["start_time"] = games["start_time"].fillna(round_start).astype("Int64")
 
     q = _queries(games)
-    keys = {(p, *month_of(int(t))) for p, t in zip(q.player, q.start_time) if pd.notna(t)}
-    log(f"player-month archives needed: {len(keys)}")
-    hist = fetch_archives(client, list(keys), workers=workers)
-    history = pd.concat([hist, _feed_history(games)], ignore_index=True)
-    pre = pregame_ratings(history, q)
-
-    # Players with no earlier game in the month: look in the previous month's archive too.
-    miss = q[pre.isna()]
-    keys2 = {(p, *prev_month(*month_of(int(t)))) for p, t in zip(miss.player, miss.start_time) if pd.notna(t)} - keys
-    if keys2:
-        log(f"previous-month archives needed: {len(keys2)}")
-        hist2 = fetch_archives(client, list(keys2), workers=workers)
-        hist = pd.concat([hist, hist2], ignore_index=True)
-        history = pd.concat([hist, _feed_history(games)], ignore_index=True)
-        pre = pregame_ratings(history, q)
-
-    # For the audit: the archive's own copy of each tournament game's (post-game) rating.
-    arch = hist.drop_duplicates(["player", "url"]).set_index(["player", "url"])["rating"]
-    post_arch = pd.Series(
-        [arch.get((p, u)) for p, u in zip(q.player, q.url)], index=q.index, dtype=float
-    )
-
+    matches, post_arch = _lookup_ratings(client, games, q, workers, log)
     for side in ("white", "black"):
-        sel = (q.side == side).to_numpy()
-        games[f"{side}_pre"] = pre[sel].to_numpy()
-        games[f"{side}_post_archive"] = post_arch[sel].to_numpy()
+        sel = q.side == side
+        games[f"{side}_pre"] = matches.loc[sel, "rating"].to_numpy()
+        games[f"{side}_pre_end_time"] = pd.array(matches.loc[sel, "end_time"], dtype="Int64")
+        games[f"{side}_post_archive"] = post_arch.loc[sel].to_numpy()
 
     games.attrs["missing_start_time"] = int(missing_start)
     log(
