@@ -1,60 +1,46 @@
 # Time spent
 
-> **Draft for Darsh to confirm before submitting.** The build-session table comes from timestamps written to `docs/timelog.csv` as each phase started and ended. None of it was estimated afterwards. Add your own time in the second table.
+- **My own time: about 1 hour.** That covers reading the assignment, choosing the track, directing the agents, deciding on the design review and the full-year test, and checking the results.
+- **AI-agent working time: about 2 hours (125 minutes).** The agents logged it from timestamps as each phase started and ended, all on 2026-12-09 (UTC).
 
-## Build session (AI-assisted, wall-clock)
+## Agent time by part of the project
 
-| Phase | Start (UTC) | End (UTC) | Minutes |
-|---|---|---|---|
-| scoping+api-probe | 16:29 | 16:33 | 4 |
-| spec+tests | 16:33 | 16:36 | 3 |
-| data-collection | 16:36 | 16:53 | 17 |
-| features+models | 16:43 | 16:54 | 11 |
-| docs+review | 16:54 | 17:01 | 7 |
-| packaging | 17:01 | 17:02 | 1 |
-| design-review:fable-review | 18:30 | 18:39 | 9 |
-| design-review:fable-revision | 18:40 | 18:46 | 7 |
-| design-review:second-review | 18:48 | 18:51 | 3 |
-| design-review:merge | 18:51 | 18:52 | 1 |
-| rolling:discovery+download | 18:36 | 19:55 | 79 |
-| rolling:spec+tests+code | 19:15 | 20:00 | 46 |
-| rolling:packaging | 20:00 | 20:01 | 1 |
-| **Active time (overlaps counted once)** | 16:29 | 20:01 | **125** |
+| Part | When (UTC) | Minutes |
+|---|---|---|
+| Scoping: probing the API (where the post-game rating trap turned up), then the spec and failing tests | 16:29–16:36 | 7 |
+| Data collection (5 tournaments), features, models and evaluation | 16:36–16:54 | 18 |
+| Write-up, read-only code review, fixes and packaging | 16:54–17:02 | 9 |
+| Design review by the Fable model, its revision, a second review, the merge | 18:30–18:52 | 20 |
+| Walk-forward over every 2026 Titled Tuesday: finding the tournaments, the download (41 minutes, 11,136 API requests), code, tests and write-up | 18:36–20:01 | 85 |
+| **Total, with overlapping work counted once** | | **125** |
 
-- Data collection mostly waited on the background download (1,669 API requests, 11 minutes). Features, models and evaluation were written while it ran, so the phase minutes overlap and add up to more than the elapsed time.
-- "docs+review" covers the write-up and an independent read-only code review by a second agent. "packaging" covers the time breakdown, the transcript and final checks.
-- **The rolling phases** (prefix `rolling:`) are the walk-forward evaluation over all of 2026, added after the first version. Its download took 41 minutes (11,136 API requests), and the code was written while it ran.
-  - The start of "rolling:spec+tests+code" is the creation time of `tests/test_rolling.py`, the first file of that phase. I forgot to log it when it happened. It comes from the file system, not from an estimate.
-  - That phase also covers the rolling write-up.
-- Between 17:02 and 18:30 UTC nothing was running, so "active time" counts only the logged phases, with overlaps counted once.
-- **The design-review phases** (prefix `design-review:`) ran in a separate side chat, and produced commit d3ae907.
-  - In order: the Fable model's review of the Elo baselines, its revision, a second read-only review, and the merge.
-  - The start and end times come from that chat's job records and from the commit time of d3ae907.
-  - They overlap the start of the rolling download, so the active-time total counts the overlap once.
+The design review and the start of the full-year download ran at the same time, and they overlap by 13 minutes.
 
-## My own time (Darsh, to fill in)
+- In the first build, the code was written while the data downloaded.
+- In the full-year run, it was written while the much larger download ran.
 
-| Activity | Minutes |
-|---|---|
-| Reading the brief and choosing the track | _ |
-| Reviewing the code, results and write-up | _ |
-| Pushing and submitting | _ |
+## How the times were logged
+
+- The raw log is [`timelog.csv`](timelog.csv): one row per phase start or end.
+  - The design-review rows come from that side chat's job records.
+  - One start time, for the walk-forward code, was missed when it happened. It is taken from the creation time of the phase's first file, `tests/test_rolling.py`, not estimated.
+- Between 17:02 and 18:30 no agent work was running.
+- My own hour is my estimate. It overlaps the agent time, because I was directing the agents while they worked.
 
 ## How AI was used
 
-- **The build.** An AI coding agent (Claude Code, model Claude Opus 5.5) did the work:
-  - probed the API and found the post-game rating trap;
-  - wrote the spec and the failing tests first, then the pipeline, the evaluation and these documents;
-  - committed in milestones.
+AI agents did the building, and I directed them (see "How this was built" in the [README](../README.md)).
 
-  The full transcript is in [`transcripts/build-session.md`](transcripts/build-session.md).
-- **The review.** A second agent reviewed the code read-only for leakage, logic errors and unsupported claims.
-  - It found no serious defects and three minor points. All three were fixed: a missing-start-time edge case, a leakage test for the rating lookup, and three wording corrections.
-  - Its report is in the transcript.
-  - The review was meant to come from a different model family (OpenAI Codex), but both attempts failed to connect to its service.
-- **The design review.** At Darsh's request, the Fable model reviewed the design in a side chat.
-  - It found the Elo baseline handicapped: a constant draw share floored the underdog's chances beyond a gap of about 550 points.
-  - It replaced that baseline with a fair one, added Elo with a fitted scale, and revised the headline (commit d3ae907).
-  - A second agent (Claude Opus, read-only) reviewed the revision. It found no serious defects and reproduced the reports exactly. Codex and Antigravity were tried for that review from a different model family, and neither started.
-- **The walk-forward year.** The full-year test (section 7 of `DECISIONS.md`) then confirmed the rating-scale finding and showed a small but consistent gain from the regression, which revised the headline once more.
-- **Human decisions** (Darsh, to fill in): the track (Option A), the public repo, asking for the design review and the walk-forward year, and the final check of the numbers.
+- **The build.** Claude Code (Claude Opus 5.5) built the pipeline:
+  - it probed the API;
+  - it wrote the spec and the failing tests first, then the pipeline, the evaluation and these documents;
+  - it committed in milestones.
+- **Reviews.** Separate agents reviewed the work read-only, twice:
+  - **After the first version:** no serious defects, and three minor points, all fixed.
+  - **After the design revision:** no serious defects, and the reports reproduced exactly.
+  - Both reviews were meant to come from another model family: OpenAI Codex the first time, and Codex or Gemini the second. None of them would start, so Claude Opus reviewed both times.
+- **Design review.** I asked for the hardest modelling decisions to go to Claude Fable, the model meant for design problems.
+  - It found the Elo baseline handicapped, and with it the regression's apparent gain inflated.
+  - I approved its fix, and the headline was revised (commit d3ae907).
+
+All five agent transcripts are in [`transcripts/`](transcripts/README.md).

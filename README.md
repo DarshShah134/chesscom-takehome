@@ -43,6 +43,22 @@ The details:
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): decisions, trade-offs, an honest view of model quality, and what's next;
 - [`reports/results.md`](reports/results.md): the full generated results, including calibration, a breakdown by round and the bootstrap.
 
+## How this was built
+
+I built this with AI coding agents (Claude Code), which the assignment allows, and I directed the work. The agents wrote the code and these documents.
+
+The calls I made:
+
+- **The track:** Option A.
+- **A design review by a stronger model.** After the first version, I asked for the modelling decisions to go to Claude Fable, the model meant for hard design problems, and I approved its changes.
+  - It found that the Elo baseline was handicapped. That had made the regression look better than it was.
+  - Fixing it changed the headline (commit d3ae907).
+- **A full-year test before submitting.** The rolling evaluation was listed as future work. I had it run over every 2026 Titled Tuesday before submitting.
+  - It confirmed the rating-scale finding.
+  - It found the regression's small, consistent gain, which the single test week had missed (point 5 above).
+
+The work went spec and failing tests first, with two read-only reviews by separate agents. [`docs/TIME.md`](docs/TIME.md) has my own time and the agents' logged time. [`docs/transcripts/`](docs/transcripts/README.md) has every agent transcript.
+
 ## Run it
 
 One command reproduces everything, from the API to the report:
@@ -106,6 +122,6 @@ reports/results.md, metrics.json, calibration.png
 | `tests/` | unit tests, including the leakage tests, and real-data audits |
 | `docs/SPEC.md` | the spec, written before the code |
 | `docs/DECISIONS.md` | main decisions, trade-offs, an honest view of model quality, and next steps |
-| `docs/TIME.md` | time spent, by phase, from logged timestamps |
-| `docs/transcripts/` | the AI agent transcript |
+| `docs/TIME.md` | time spent: mine, and the agents' by part, from logged timestamps |
+| `docs/transcripts/` | all five agent transcripts: build, code review, design-review side chat, Fable review, second review |
 | `reports/` | generated results: `results.md` for the main analysis, `rolling.md` for the walk-forward year |
