@@ -71,6 +71,26 @@ AI agents (Claude Code) wrote the code and these documents. The assignment allow
 
 Both times, the first answer looked finished. Neither would have survived a second look.
 
+## My take
+
+My answers to four questions about the results, written after the analysis. Figures that are not in `reports/` come from [`scripts/my_take_figures.py`](scripts/my_take_figures.py). In that script, a "rating anomaly" is a post-game rating that moved against the result, measured from the reconstructed pre-game rating.
+
+**If Chess.com showed these win/draw/loss probabilities to players before a game, what would I worry about or change first?**
+
+My first worry is reflexivity: showing pre-game odds changes how people play. Telling an underdog in round 1 they have a 12% win chance invites tilt or reckless play, and surfacing elevated draw odds in late rounds between top seeds (where draws reach 11.5–12.8% in rounds 9–10 between top-quintile pairings, and 11.2% in the top rating quintile) can nudge quick agreed draws to lock up prize spots. Once players react to the numbers, calibration learned on past games breaks. I would ship this to spectators and broadcasts first, not players. On the model side, I would fix stale ratings before showing users anything: the pipeline drops 0.5–0.8% of games with no recent blitz history and treats a 40-day-old rating identically to one from five minutes ago, even though rating-anomaly rates jump about 450x past a week (0.012% under an hour vs. 5.5% over seven days; 77% of wrong-sign moves across the year happen in round 1). Inside Chess.com, I would use live pre-game Glicko rating deviation (RD) to widen the displayed uncertainty—or hide the bar when a rating is stale.
+
+**Which result here do I trust least, and why?**
+
+The logistic regression's +0.0031 pooled log-loss edge over fitted-scale Elo (0.7932 vs. 0.7963 across 45 weeks, interval 0.0025–0.0037) and the week-by-week regularization tuning behind it. First, it is not a fair test of "ML vs. rating formula": fitted-scale Elo is forced to be color-symmetric (P(W) = P(L) at equal ratings) even though White wins 48.4% of games vs. Black's 43.0%, and it holds draw probabilities flat across strength quintiles. Almost all of that +0.0031 comes from giving the regression an intercept for White and a slope on rating_mean, not from tournament-state features (round and points_diff stay near zero, and points_diff undercounts byes and missed rounds anyway). Second, choosing L2 strength C on a single validation tournament (t-1) is noisy—in reports/rolling.md, C whipsaws between 0.001 and 10.0 from week to week—and the week-resampled bootstrap interval is still optimistic because the same titled regulars recur every Tuesday and expanding-window folds share nearly identical training sets.
+
+**What would I build next, and why that over the other options?**
+
+I would add point-in-time rating uncertainty (days since a player's last rated blitz game and 30-day game volume as proxies for Glicko RD) interacting with rating_diff, inside a compact four-parameter rating model that includes White's first-move edge and a strength-dependent draw rate. The entire project points to one dominant source of error: standard Elo's 400 scale is overconfident (pushing White-win ECE to 0.060 vs. 0.017 once rescaled) and flattens to ~569–590 here, worth 0.0225 in pooled log loss—over seven times everything else combined. Applying one global scale to every matchup treats two active regulars the same as someone returning from a month off, and this directly targets the biggest signal in the data while recovering the 0.5–0.8% of excluded games. I would prioritize it over gradient boosting (more model capacity will not invent signal that is not in five weak features), over per-player draw tendencies (heavy shrinkage chasing a noisy 8.5% base-rate class where predicted draw odds stay within 3–14%), and over productionizing the archive scraper (internally, Chess.com already has point-in-time ratings and RD in its database).
+
+**Next time, what would I not let an agent decide on its own?**
+
+Three things: the baseline definition, the evaluation stopping bar, and post-hoc revisions after touching the test set. In the first build, the agent chose a constant-draw Elo baseline that floored underdogs at 0.1% beyond a ~549-point gap; that artifact cost the baseline 0.0124 in log loss (0.7838 vs. 0.7714) and inflated the regression's apparent edge from 0.0094 to 0.0218, and the first read-only code review missed it because it audited for bugs and leakage rather than strawman baselines. Then, after the design review fixed the baseline, the agents were ready to stop on one test week (2026-03-10) and declare the regression useless—leaving multi-week testing as future work—when 03-10 happened to be one of only three weeks in 45 (alongside 11-24 and 12-01) where it trailed. Next time I would lock down the exact fair baseline math and require a multi-week walk-forward upfront, before anything touches a test set, rather than letting an agent decide when a result looks finished.
+
 ## Run it
 
 One command reproduces everything, from the API to the report:
@@ -135,5 +155,6 @@ reports/results.md, metrics.json, calibration.png
 | `docs/SPEC.md` | the spec, written before the code |
 | `docs/DECISIONS.md` | main decisions, trade-offs, an honest view of model quality, and next steps |
 | `docs/TIME.md` | time spent: mine, and the agents' by part, from logged timestamps |
+| `scripts/my_take_figures.py` | reproduces the figures in "My take" that are not in `reports/` |
 | `docs/transcripts/` | all five agent transcripts: build, code review, design-review side chat, Fable review, second review |
 | `reports/` | generated results: `results.md` for the main analysis, `rolling.md` for the walk-forward year |
